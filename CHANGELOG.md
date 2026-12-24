@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- New: every simmed spec also gets its best sets for dungeons: a boss (one target, about 60 seconds) and packs (four targets, about 30 seconds). Three buttons in the window switch between raid boss, dungeon boss and dungeon cleave.
+- The dungeon sims come without raid buffs, flasks, elixirs and potions: Fortitude, sunders on the boss, food and weapon oils or stones, and what the class brings itself.
+- For dungeons only items from the pre-raid lists are suggested, where a spec has such lists.
+
 ## 0.4.1
 
 - The addon now shows up in its own category in the AddOn list, together with the author's other addons.

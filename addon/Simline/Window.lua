@@ -14,6 +14,9 @@ local SLOTNAME = { "Kopf", "Hals", "Schulter", nil, "Brust", "Taille", "Beine", 
 for k, v in pairs(SLOTNAME) do SLOTNAME[k] = L[v] end
 local LIST = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
 
+-- The fights: what the results call them, and what the buttons say
+local SCENES = { { key = "raid", name = "Raid-Boss" }, { key = "boss", name = "Dungeon-Boss" }, { key = "pack", name = "Dungeon-Cleave" } }
+
 local win, current
 
 local function Fill(f, c)
@@ -117,6 +120,16 @@ local function Build()
     local close = Button(head, "×", 30, 30, function() win:Hide() end)
     close:SetPoint("RIGHT")
 
+    win.scenes = {}
+    local right = close
+    for i = 3, 1, -1 do
+        local s = SCENES[i]
+        local b = Button(head, L[s.name], 124, 24, function() SimlineDB.scene = s.key; ns.Refresh() end)
+        b:SetPoint("RIGHT", right, "LEFT", i == 3 and -10 or -6, 0)
+        b.key, right = s.key, b
+        win.scenes[i] = b
+    end
+
     win.left = CreateFrame("Frame", nil, body)
     win.left:SetPoint("TOPLEFT", 0, -30)
     win.left:SetPoint("BOTTOMLEFT")
@@ -137,7 +150,7 @@ local function Build()
     win.equip = Button(body, L["Anlegen"], 130, 26, function() ns.Equip(current.set, ns.Refresh) end)
     win.equip:SetPoint("BOTTOMLEFT", 200, 12)
     win.equip:SetOn(true)
-    win.save = Button(body, L["Als Set speichern"], 150, 26, function() ns.SaveSet(current.name) end)
+    win.save = Button(body, L["Als Set speichern"], 150, 26, function() ns.SaveSet(current.name, current.scene == "boss" and " Boss" or current.scene == "pack" and " Clv") end)
     win.save:SetPoint("LEFT", win.equip, "RIGHT", 8, 0)
 
     win.reload = Button(body, L["Neu laden"], 110, 26, function() ReloadUI() end)
@@ -176,6 +189,7 @@ local function Clear()
     win.upTitle:SetText("")
     win.upLists:SetText("")
     win.equip:Hide()
+    for _, b in ipairs(win.scenes) do b:Hide() end
     win.save:Hide()
     win.reload:Hide()
 end
@@ -222,6 +236,20 @@ function ns.Refresh()
     end
     win.note:SetText(table.concat(notes, "\n"))
     win.reload:SetShown(ns.IsStale())
+
+    local scene, some = SimlineDB.scene or "raid", false
+    for _, x in ipairs(r.profiles) do some = some or x.scenes ~= nil end
+    for _, b in ipairs(win.scenes) do
+        b:SetShown(some)
+        b:SetOn(b.key == scene)
+    end
+    local d = scene ~= "raid" and current.scenes and current.scenes[scene]
+    if d then
+        d.key, d.name, d.scene = current.key, current.name, scene
+        current = d
+    elseif some and scene ~= "raid" and not current.err then
+        win.note:SetText(L["Dafür gibt es bei dieser Skillung keine Sim, hier steht der Raid-Boss."] .. "\n" .. table.concat(notes, "\n"))
+    end
 
     local p = current
     if p.err then
@@ -325,9 +353,12 @@ if TooltipDataProcessor and Enum.TooltipDataType then
         if not r then return end
         local names, gain = {}, nil
         for _, p in ipairs(r.profiles) do
-            for _, i in pairs(p.set or {}) do
-                if i.id == data.id then names[#names + 1] = p.name break end
+            local function In(set)
+                for _, i in pairs(set or {}) do if i.id == data.id then return true end end
             end
+            local hit = In(p.set)
+            for _, d in pairs(p.scenes or {}) do hit = hit or In(d.set) end
+            if hit then names[#names + 1] = p.name end
             for _, u in ipairs(p.upgrades or {}) do
                 if u.id == data.id then gain = (gain and gain .. ", " or "") .. p.name .. " " .. Signed(u.gain) end
             end

@@ -130,7 +130,8 @@ owned = n.OwnedKey(g.SimlineDB.export['Testo Sterone-Forever'])
 wid, went, wsuf = g.worn[1].split(':')
 n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", owned = "%s", unknown = { 7, 8 }, profiles = {'
   '{ key = "prot_balanced", name = "Schutz", own = true, est = false, dps = 0, threat = 900, taken = 100, health = 8000, set = { { slot = 1, id = %s, e = %s, s = %s } }, alts = {}, '
-  'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } } } } } } }' % (owned, wid, went, wsuf))
+  'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } }, '
+  'scenes = { pack = { own = true, est = false, dps = 0, threat = 1234, taken = 50, health = 8000, set = { { slot = 1, id = 77, e = 0, s = 0 } }, alts = {}, upgrades = {}, lists = {} } } } } } } }' % (owned, wid, went, wsuf))
 ev2('PLAYER_ENTERING_WORLD')
 assert not n.IsStale()
 g.SimlineDB.pick = None; g.SlashCmdList.SIMLINE('')
@@ -142,6 +143,11 @@ assert st[1] == 'worn'
 assert any('Not known to WoWSims: Item 7, Item 8' in str(f.text) for f in n_texts()), 'unknown items'
 text = str(list(g.said.values()))
 assert 'New results: 1 of 1' in text, text
+g.SimlineDB.scene = 'pack'; n.Refresh()
+assert any('1234 threat/s' in str(f.text) for f in n_texts()), 'dungeon cleave'
+g.SimlineDB.scene = 'boss'; n.Refresh()
+assert any('this is the raid boss' in str(f.text) for f in n_texts()) and any('900 threat/s' in str(f.text) for f in n_texts())
+g.SimlineDB.scene = None
 n.Offer('x'); assert g.reloads == 0
 g.SlashCmdList.SIMLINE('share off'); assert g.SimlineDB.chars['Testo Sterone-Forever'].share is False
 g.SlashCmdList.SIMLINE('share on'); assert g.SimlineDB.chars['Testo Sterone-Forever'].share is True

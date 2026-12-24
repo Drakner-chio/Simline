@@ -5,7 +5,7 @@
 ## Notes-deDE: Die besten Sets aus Taschen und Bank, simuliert mit WoWSims auf deinem PC.
 ## IconTexture: Interface\AddOns\Simline\media\Logo
 ## Author: Drakner-chio
-## Version: 0.4.1
+## Version: 0.5.0
 ## SavedVariables: SimlineDB
 
 Results.lua

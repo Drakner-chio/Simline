@@ -354,5 +354,29 @@ func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedIt
 		return nil, err
 	}
 	res.ownTalents, res.talents, res.estimated = x.own, x.talents, p.Goal == goalEstimate
+	// One fight in a dungeon is enough of a test for a tank who only wants to survive.
+	if res.estimated || p.Goal == goalSurvival {
+		return res, nil
+	}
+	res.scenes = map[string]*outcome{}
+	for _, s := range dungeon {
+		log("  %s", s.Key)
+		d := &optimizer{sim: sim, db: a.db, char: c, p: s.profile(p), pool: append([]ownedItem(nil), pool...), owned: len(pool), hp: map[string]float64{}, scores: map[[2]int]float64{},
+			opts: map[int][]int{}, fast: fast, log: log, from: &res.best, base: s.apply(o.base, c.class)}
+		if err := d.fillDatabase(); err != nil {
+			return nil, err
+		}
+		out, err := d.run()
+		if err != nil {
+			return nil, err
+		}
+		// Four targets and less damage than on one: this rotation knows no area damage, so the set would mean nothing.
+		if b := res.scenes["boss"]; s.targets > 1 && b != nil && p.Goal == goalDPS && out.abs.dps <= b.abs.dps {
+			log("  %s: die Rotation kennt keinen Flächenschaden", s.Key)
+			continue
+		}
+		out.ownTalents, out.talents = x.own, x.talents
+		res.scenes[s.Key] = out
+	}
 	return res, nil
 }

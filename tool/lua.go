@@ -63,40 +63,57 @@ func renderChar(r *charResult) string {
 				fmt.Fprintf(&b, " err = %s },\n", luaString(o.err))
 				continue
 			}
-			fmt.Fprintf(&b, " own = %t, est = %t, dps = %.1f, threat = %.1f, taken = %.1f, health = %.0f,\n          set = {", o.ownTalents, o.estimated, o.abs.dps, o.abs.threat, o.abs.taken, o.abs.health)
-			for slot, i := range o.best {
-				if i >= 0 {
-					fmt.Fprintf(&b, " [%d] = %s,", wowSlot[slot], luaItem(o.pool[i]))
+			luaOutcome(&b, o)
+			if len(o.scenes) > 0 {
+				b.WriteString("          scenes = {\n")
+				for _, x := range dungeon {
+					if d := o.scenes[x.Key]; d != nil {
+						fmt.Fprintf(&b, "          %s = {", x.Key)
+						luaOutcome(&b, d)
+						b.WriteString("          },\n")
+					}
 				}
+				b.WriteString("          },\n")
 			}
-			b.WriteString(" },\n")
-			if o.worn != nil {
-				fmt.Fprintf(&b, "          worn = %s,\n", o.worn.lua())
-			}
-			b.WriteString("          alts = {")
-			for i, a := range o.alts {
-				if i == 12 {
-					break
-				}
-				fmt.Fprintf(&b, " { slot = %d, d = %.2f, item = %s },", wowSlot[a.slot], a.diff, luaItem(a.item))
-			}
-			b.WriteString(" },\n          upgrades = {\n")
-			for i, u := range o.upgrades {
-				if i == 15 {
-					break
-				}
-				fmt.Fprintf(&b, "            { id = %d, slot = %d, gain = %.2f, src = %s, list = %s },\n", u.id, wowSlot[u.slot], u.gain, luaString(u.source), luaString(strings.Join(u.lists, ", ")))
-			}
-			b.WriteString("          },\n          lists = {")
-			for _, l := range o.p.Lists {
-				n := o.missing[l.Name]
-				fmt.Fprintf(&b, " { name = %s, have = %d, of = %d },", luaString(l.Name), n[0], n[1])
-			}
-			b.WriteString(" },\n        },\n")
+			b.WriteString("        },\n")
 		}
 	}
 	b.WriteString("      },\n    }")
 	return b.String()
+}
+
+// What one fight came to.
+func luaOutcome(b *strings.Builder, o *outcome) {
+	fmt.Fprintf(b, " own = %t, est = %t, dps = %.1f, threat = %.1f, taken = %.1f, health = %.0f,\n          set = {", o.ownTalents, o.estimated, o.abs.dps, o.abs.threat, o.abs.taken, o.abs.health)
+	for slot, i := range o.best {
+		if i >= 0 {
+			fmt.Fprintf(b, " [%d] = %s,", wowSlot[slot], luaItem(o.pool[i]))
+		}
+	}
+	b.WriteString(" },\n")
+	if o.worn != nil {
+		fmt.Fprintf(b, "          worn = %s,\n", o.worn.lua())
+	}
+	b.WriteString("          alts = {")
+	for i, a := range o.alts {
+		if i == 12 {
+			break
+		}
+		fmt.Fprintf(b, " { slot = %d, d = %.2f, item = %s },", wowSlot[a.slot], a.diff, luaItem(a.item))
+	}
+	b.WriteString(" },\n          upgrades = {\n")
+	for i, u := range o.upgrades {
+		if i == 15 {
+			break
+		}
+		fmt.Fprintf(b, "            { id = %d, slot = %d, gain = %.2f, src = %s, list = %s },\n", u.id, wowSlot[u.slot], u.gain, luaString(u.source), luaString(strings.Join(u.lists, ", ")))
+	}
+	b.WriteString("          },\n          lists = {")
+	for _, l := range o.p.Lists {
+		n := o.missing[l.Name]
+		fmt.Fprintf(b, " { name = %s, have = %d, of = %d },", luaString(l.Name), n[0], n[1])
+	}
+	b.WriteString(" },\n")
 }
 
 // Written beside and renamed, so the game never reads half a file.

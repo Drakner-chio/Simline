@@ -39,7 +39,8 @@ type optimizer struct {
 	opts   map[int][]int
 	pairs  [][2]int
 	fast   bool
-	owned  int // pool[:owned] is owned, the rest comes from the lists
+	from   *set // a good set to start from
+	owned  int  // pool[:owned] is owned, the rest comes from the lists
 }
 
 type verdict struct {
@@ -643,13 +644,17 @@ type outcome struct {
 	seconds    float64
 	alts       []close_
 	upgrades   []upgrade
-	missing    map[string][2]int // list name: owned, total
+	scenes     map[string]*outcome // the same spec in a dungeon
+	missing    map[string][2]int   // list name: owned, total
 	err        string
 }
 
 func (o *optimizer) run() (*outcome, error) {
 	res := &outcome{p: o.p, missing: map[string][2]int{}}
 	cur := o.startSet()
+	if o.from != nil {
+		cur = *o.from
+	}
 	if cur[sMain] < 0 {
 		return nil, fmt.Errorf("keine passenden Waffen in Taschen oder Bank")
 	}

@@ -154,16 +154,20 @@ end
 
 -- The site sends sets as a list with slots, Simline.exe as slot -> item. Here it is always slot -> item.
 local function Normal(char)
-    for _, p in ipairs(char.profiles or {}) do
+    local function Fix(p)
         local first = p.set and p.set[1]
         if first and first.slot then
             local set = {}
             for _, i in ipairs(p.set) do set[i.slot] = i end
             p.set = set
         end
-        p.name = ns.SpecName(p)
         for _, u in ipairs(p.upgrades or {}) do u.src = ns.Source(u.src) end
         for _, l in ipairs(p.lists or {}) do l.name = L[l.name] end
+    end
+    for _, p in ipairs(char.profiles or {}) do
+        Fix(p)
+        p.name = ns.SpecName(p)
+        for _, d in pairs(p.scenes or {}) do Fix(d) end
     end
     char.profiles, char.normal = char.profiles or {}, true
     return char

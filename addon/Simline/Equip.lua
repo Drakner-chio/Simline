@@ -109,9 +109,11 @@ function ns.Equip(set, done)
 end
 
 -- Keeps the worn gear under the profile's name in the game's own equipment manager.
-function ns.SaveSet(name)
+-- The game allows 16 letters; the fight at the end has to stay, or one set would overwrite the other.
+function ns.SaveSet(name, fight)
     if not C_EquipmentSet or InCombatLockdown() then return end
-    name = ("SL " .. name):sub(1, 16)
+    fight = fight or ""
+    name = ("SL " .. name):sub(1, 16 - #fight):gsub("[\194-\244]$", "") .. fight
     local id = C_EquipmentSet.GetEquipmentSetID(name)
     if id then
         C_EquipmentSet.SaveEquipmentSet(id)

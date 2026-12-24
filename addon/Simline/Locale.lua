@@ -6,6 +6,10 @@ local german = GetLocale() == "deDE"
 ns.L = setmetatable({}, { __index = function(_, k) return k end })
 if not german then
     for k, v in pairs({
+        ["Raid-Boss"] = "Raid boss",
+        ["Dungeon-Boss"] = "Dungeon boss",
+        ["Dungeon-Cleave"] = "Dungeon cleave",
+        ["Dafür gibt es bei dieser Skillung keine Sim, hier steht der Raid-Boss."] = "No sim of that for this spec, this is the raid boss.",
         ["angelegt"] = "worn",
         ["Tasche"] = "bags",
         ["Bank"] = "bank",

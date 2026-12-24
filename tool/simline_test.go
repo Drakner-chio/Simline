@@ -1,6 +1,8 @@
 package main
 
 import (
+	pb "simline/proto"
+
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -146,5 +148,34 @@ func TestSourceFetchesAndSays(t *testing.T) {
 func TestRound(t *testing.T) {
 	if round2(1.236) != 1.24 || round2(-1.236) != -1.24 || round2(0) != 0 {
 		t.Error(round2(1.236), round2(-1.236))
+	}
+}
+
+func TestSceneTurnsTheRaidIntoADungeon(t *testing.T) {
+	profiles, requests, err := loadProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range profiles {
+		if p.Goal == goalEstimate {
+			continue
+		}
+		raid := &pb.RaidSimRequest{}
+		if err := lenient.Unmarshal(requests[p.Request], raid); err != nil {
+			t.Fatal(p.Key, err)
+		}
+		for _, s := range dungeon {
+			r := s.apply(raid, p.Cls)
+			pl := r.Raid.Parties[0].Players[0]
+			if len(r.Encounter.Targets) != s.targets || r.Encounter.Duration != s.duration || pl.Consumables.GetFlaskId() != 0 || len(pl.Consumables.GetPotions()) != 0 {
+				t.Error(p.Key, s.Key, "is still a raid")
+			}
+			if len(raid.Encounter.Targets) != 1 || raid.Encounter.Duration != 180 {
+				t.Fatal(p.Key, "the raid itself was changed")
+			}
+			if q := s.profile(p); len(q.Lists) == 0 && len(p.Lists) > 0 {
+				t.Error(p.Key, "lost its lists")
+			}
+		}
 	}
 }

@@ -143,48 +143,62 @@ func (a *engine) resultJSON(r *charResult) map[string]any {
 	type m = map[string]any
 	profiles := []m{}
 	for _, o := range r.done {
-		p := m{"key": o.p.Key, "name": o.p.Name}
-		if o.err != "" {
-			p["err"] = o.err
-			profiles = append(profiles, p)
-			continue
-		}
-		set, alts, ups, lists := []m{}, []m{}, []m{}, []m{}
-		for slot, i := range o.best {
-			if i >= 0 {
-				it := o.pool[i]
-				set = append(set, m{"slot": wowSlot[slot], "id": it.id, "e": it.enchant, "s": it.suffix, "name": a.db.items[it.id].Name, "ench": a.db.enchantName[it.enchant]})
-			}
-		}
-		for i, x := range o.alts {
-			if i < 12 {
-				alts = append(alts, m{"slot": wowSlot[x.slot], "d": round2(x.diff), "item": m{"id": x.item.id, "e": x.item.enchant, "s": x.item.suffix}})
-			}
-		}
-		for i, u := range o.upgrades {
-			if i < 15 {
-				ups = append(ups, m{"id": u.id, "slot": wowSlot[u.slot], "gain": round2(u.gain), "src": u.source, "list": strings.Join(u.lists, ", "), "name": a.db.items[u.id].Name})
-			}
-		}
-		for _, l := range o.p.Lists {
-			n := o.missing[l.Name]
-			lists = append(lists, m{"name": l.Name, "have": n[0], "of": n[1]})
-		}
-		more := m{"own": o.ownTalents, "est": o.estimated, "dps": round2(o.abs.dps), "threat": round2(o.abs.threat), "taken": round2(o.abs.taken), "health": round2(o.abs.health),
-			"set": set, "alts": alts, "upgrades": ups, "lists": lists}
-		for k, v := range more {
-			p[k] = v
-		}
-		if w := o.worn; w != nil {
-			p["worn"] = m{"score": round2(w.score), "dps": round2(w.dps), "threat": round2(w.threat), "taken": round2(w.taken), "health": round2(w.health)}
-		}
-		profiles = append(profiles, p)
+		profiles = append(profiles, a.outcomeJSON(o))
 	}
 	unknown := r.unknown
 	if unknown == nil {
 		unknown = []int32{}
 	}
 	return m{"sim": a.version, "t": r.at.Unix(), "total": r.total, "bank": r.char.bankSeen, "owned": r.char.owned, "unknown": unknown, "profiles": profiles}
+}
+
+func (a *engine) outcomeJSON(o *outcome) map[string]any {
+	type m = map[string]any
+	p := m{"key": o.p.Key, "name": o.p.Name}
+	if o.err != "" {
+		p["err"] = o.err
+		return p
+	}
+	set, alts, ups, lists := []m{}, []m{}, []m{}, []m{}
+	for slot, i := range o.best {
+		if i >= 0 {
+			it := o.pool[i]
+			set = append(set, m{"slot": wowSlot[slot], "id": it.id, "e": it.enchant, "s": it.suffix, "name": a.db.items[it.id].Name, "ench": a.db.enchantName[it.enchant]})
+		}
+	}
+	for i, x := range o.alts {
+		if i < 12 {
+			alts = append(alts, m{"slot": wowSlot[x.slot], "d": round2(x.diff), "item": m{"id": x.item.id, "e": x.item.enchant, "s": x.item.suffix}})
+		}
+	}
+	for i, u := range o.upgrades {
+		if i < 15 {
+			ups = append(ups, m{"id": u.id, "slot": wowSlot[u.slot], "gain": round2(u.gain), "src": u.source, "list": strings.Join(u.lists, ", "), "name": a.db.items[u.id].Name})
+		}
+	}
+	for _, l := range o.p.Lists {
+		n := o.missing[l.Name]
+		lists = append(lists, m{"name": l.Name, "have": n[0], "of": n[1]})
+	}
+	more := m{"own": o.ownTalents, "est": o.estimated, "dps": round2(o.abs.dps), "threat": round2(o.abs.threat), "taken": round2(o.abs.taken), "health": round2(o.abs.health),
+		"set": set, "alts": alts, "upgrades": ups, "lists": lists}
+	for k, v := range more {
+		p[k] = v
+	}
+	if w := o.worn; w != nil {
+		p["worn"] = m{"score": round2(w.score), "dps": round2(w.dps), "threat": round2(w.threat), "taken": round2(w.taken), "health": round2(w.health)}
+	}
+	if len(o.scenes) > 0 {
+		scenes := m{}
+		for k, d := range o.scenes {
+			v := a.outcomeJSON(d)
+			delete(v, "key")
+			delete(v, "name")
+			scenes[k] = v
+		}
+		p["scenes"] = scenes
+	}
+	return p
 }
 
 func round2(v float64) float64 {
