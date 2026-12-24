@@ -14,4 +14,6 @@
   <Config Name="Port" Target="3345" Default="3345" Mode="tcp" Description="" Type="Port" Display="always" Required="true" Mask="false">3345</Config>
   <Config Name="Data" Target="/data" Default="/mnt/user/appdata/simline" Mode="rw" Description="The sim and finished results. Owner has to be nobody:users." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/simline</Config>
   <Config Name="Key" Target="SIMLINE_TOKEN" Default="" Mode="" Description="Optional: only who knows it can send jobs" Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="Source" Target="SIMLINE_SOURCE" Default="" Mode="" Description="Optional: a website whose jobs this server fetches and does" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Source key" Target="SIMLINE_SOURCE_KEY" Default="" Mode="" Description="The key for that website" Type="Variable" Display="always" Required="false" Mask="true"/>
 </Container>

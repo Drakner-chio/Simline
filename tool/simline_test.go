@@ -120,3 +120,31 @@ func TestSimCount(t *testing.T) {
 		}
 	}
 }
+
+func TestSourceFetchesAndSays(t *testing.T) {
+	code := http.StatusNoContent
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/simline/worker/next" || r.Header.Get("Authorization") != "Bearer k" {
+			t.Error(r.URL.Path, r.Header)
+		}
+		w.WriteHeader(code)
+	}))
+	defer site.Close()
+	s := newSource(site.URL+"/", "k")
+	if s.work(&engine{}) || s.state() != "" {
+		t.Error("no job is no problem:", s.state())
+	}
+	code = http.StatusUnauthorized
+	if s.work(&engine{}) || !strings.Contains(s.state(), "SIMLINE_SOURCE_KEY") {
+		t.Error("wrong key:", s.state())
+	}
+	if newSource("", "k") != nil {
+		t.Error("no address, no source")
+	}
+}
+
+func TestRound(t *testing.T) {
+	if round2(1.236) != 1.24 || round2(-1.236) != -1.24 || round2(0) != 0 {
+		t.Error(round2(1.236), round2(-1.236))
+	}
+}

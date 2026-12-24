@@ -7,7 +7,6 @@ Simline sucht aus allem, was dein Charakter besitzt, das beste Set für jede Ski
 | Teil | Aufgabe |
 |---|---|
 | `addon/Simline` | schreibt Ausrüstung, Taschen, Bank und Talente auf, zeigt die Ergebnisse (`/simline`), zieht Sets an |
-| `addon/SimlineData` | nimmt die Ergebnisse auf |
 | `tool` | `Simline.exe` für den PC und derselbe Code als Server |
 
 - **Simuliert:** alle Schadens- und Tank-Skillungen auf Stufe 60.
@@ -30,6 +29,7 @@ docker run -d --name simline --restart unless-stopped \
 - **Kerne begrenzen nur mit `--cpuset-cpus`** (Unraid: CPU Pinning). WoWSims zählt die zugewiesenen Threads, eine Grenze mit `--cpus` sieht es nicht.
 - `SIMLINE_SIMS` (freiwillig): wie viele Sims nebeneinander laufen. Ohne Angabe eine je 6 Threads.
 - `SIMLINE_TOKEN` (freiwillig): Nur wer den Schlüssel kennt, darf Aufträge schicken.
+- `SIMLINE_SOURCE` und `SIMLINE_SOURCE_KEY` (freiwillig): Adresse und Schlüssel einer Webseite, deren Aufträge der Server abholt. Eigene Aufträge gehen vor. Der Server muss dafür nicht aus dem Internet erreichbar sein.
 - Der Server ist fürs Heimnetz gedacht. Nicht ungeschützt ins Internet stellen.
 - Unraid-Vorlage: [unraid/simline.xml](unraid/simline.xml)
 

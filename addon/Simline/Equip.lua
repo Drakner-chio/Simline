@@ -1,6 +1,7 @@
 -- Simline: puts a set on. Outside combat only, and only from the bags.
 
 local _, ns = ...
+local L = ns.L
 
 local ORDER = { 16, 17, 18, 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14 }
 ns.SLOTS = ORDER
@@ -52,7 +53,7 @@ end
 local running
 
 function ns.Equip(set, done)
-    if InCombatLockdown() then return ns.Print("Im Kampf geht das nicht.") end
+    if InCombatLockdown() then return ns.Print(L["Im Kampf geht das nicht."]) end
     if running then return end
     local want = ns.Wanted(set)
     local tries = 0
@@ -94,13 +95,13 @@ function ns.Equip(set, done)
             running:Cancel()
             running = nil
             if left == 0 then
-                ns.Print("Set angelegt.")
+                ns.Print(L["Set angelegt."])
             else
                 local st, missing = ns.Status(set), {}
                 for slot, s in pairs(st) do
-                    if s == "bank" then missing[#missing + 1] = (select(2, C_Item.GetItemInfo(set[slot] and set[slot].id or 0)) or "?") .. " (Bank)" end
+                    if s == "bank" then missing[#missing + 1] = (select(2, C_Item.GetItemInfo(set[slot] and set[slot].id or 0)) or "?") .. L[" (Bank)"] end
                 end
-                ns.Print(("%d Teile fehlen noch. %s"):format(left, table.concat(missing, ", ")))
+                ns.Print((L["%d Teile fehlen noch. %s"]):format(left, table.concat(missing, ", ")))
             end
             if done then done(left == 0) end
         end
@@ -117,5 +118,5 @@ function ns.SaveSet(name)
     else
         C_EquipmentSet.CreateEquipmentSet(name, 132341)
     end
-    ns.Print(("Als Ausrüstungsset „%s“ gespeichert."):format(name))
+    ns.Print((L["Als Ausrüstungsset „%s“ gespeichert."]):format(name))
 end

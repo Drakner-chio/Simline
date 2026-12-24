@@ -7,3 +7,10 @@
 - `tool/embed/bundle.json.gz` sind die Vorlagen aus der WoWSims-Seite. `tool/proto` ist aus deren `.proto`-Dateien erzeugt, nicht von Hand ändern.
 - WoWSims nutzt `runtime.NumCPU()`: Kerne nur über `--cpuset-cpus` begrenzen.
 - Der Server darf nie einen Charakternamen brauchen, speichern oder loggen.
+
+## Seit 0.4.0
+
+- Ein Addon-Ordner: Ergebnisse stehen in `Simline/Results.lua` (`SimlineResults`), von Simline.exe oder von einer Begleit-App (`app = true`) geschrieben. Sets kommen als Tabelle Platz → Item oder als Liste mit `slot`; `Core.lua` macht beides gleich.
+- Texte: Deutsch steht im Code (`L["…"]`), Englisch in `Locale.lua`. Neue Texte dort nachtragen.
+- `tool/source.go`: Server holt Aufträge von einer Webseite (`/api/simline/worker/next|{id}/progress|{id}/result`). Nichts davon speichern oder mit Namen loggen.
+- Release-Dateien: `Simline.zip`, `SimlineAddon.zip` + `.sha256` (Installer verlassen sich auf diese Namen und auf `## Version` in der TOC).

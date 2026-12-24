@@ -1,10 +1,10 @@
 SIMLINE
 
 Update
-WoW und Simline.exe schließen, die zwei AddOn-Ordner und Simline.exe ersetzen. simline.json und die Sim bleiben.
+WoW und Simline.exe schließen, den AddOn-Ordner Simline und Simline.exe ersetzen, den alten Ordner SimlineData löschen. simline.json und die Sim bleiben.
 
 Einrichten
-1. Die zwei Ordner aus "AddOns" nach ...\World of Warcraft\_forever_\Interface\AddOns kopieren.
+1. Den Ordner Simline aus "AddOns" nach ...\World of Warcraft\_forever_\Interface\AddOns kopieren.
 2. Den Ordner "Programm" irgendwohin legen, z. B. D:\Simline (nicht unter "Programme").
 3. WoW komplett neu starten, einloggen, einmal die Bank öffnen, /reload.
 4. Einmal auf jede Skillung wechseln und kurz warten, damit Simline deine echten Talente kennt.

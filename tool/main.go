@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var toolVersion = "0.3.1"
+var toolVersion = "0.4.0"
 
 func savedFiles(wow string) []string {
 	m, _ := filepath.Glob(filepath.Join(wow, "WTF", "Account", "*", "SavedVariables", "Simline.lua"))
@@ -71,7 +71,7 @@ func main() {
 		cfg.WowPath = strings.Trim(strings.TrimSpace(l), `"`)
 	}
 	fmt.Println("WoW:", cfg.WowPath)
-	out := filepath.Join(cfg.WowPath, "Interface", "AddOns", "SimlineData", "Results.lua")
+	out := filepath.Join(cfg.WowPath, "Interface", "AddOns", "Simline", "Results.lua")
 	say := func(f string, v ...any) { fmt.Printf(f+"\n", v...) }
 	blocks, version := map[string]string{}, ""
 	write := func(key, block string) {

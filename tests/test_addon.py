@@ -1,7 +1,7 @@
 # Runs the addon against a small stand-in for the game: export, results, window, equipping.
 import sys, re
 from lupa.lua51 import LuaRuntime
-root = sys.argv[1]; results = sys.argv[2] + '/Interface/AddOns/SimlineData/Results.lua'
+root = sys.argv[1]; results = sys.argv[2] + '/Interface/AddOns/Simline/Results.lua'
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.execute(r'''
 unpack = unpack
@@ -35,6 +35,8 @@ function UnitRace() return "Orc", "Orc" end
 function UnitLevel() return 60 end
 function GetProfessions() return 1, 2, nil, 4 end
 function GetProfessionInfo(i) return "x", 1, 300, 300, 1, 1, ({164, 186, 0, 356})[i] end
+reloads = 0; function ReloadUI() reloads = reloads + 1 end
+locale = "deDE"; function GetLocale() return locale end
 worn, bags, bankbag, cursor = {}, {}, {}, nil
 local function lk(k) if not k then return end local i, e, s = k:match("(%d+):(%d+):(%d+)"); return ("|cnIQ4:|Hitem:%s:%s:::::%s:60|h[Item]|h|r"):format(i, e == "0" and "" or e, s == "0" and "" or s) end
 function GetInventoryItemLink(_, s) return lk(worn[s]) end
@@ -54,7 +56,7 @@ C_ClassTalents = { GetActiveConfigID = function() return 1 end }
 ''')
 ns = lua.table()
 load = lua.eval('function(src, name, ns) local f, e = loadstring(src, name); if not f then error(e) end; f("Simline", ns) end')
-sv = open(results.replace('Interface/AddOns/SimlineData/Results.lua', 'WTF/Account/TEST/SavedVariables/Simline.lua')).read()
+sv = open(results.replace('Interface/AddOns/Simline/Results.lua', 'WTF/Account/TEST/SavedVariables/Simline.lua')).read()
 exp = re.search(r'items=([^"]*)', sv).group(1).split(',')
 g = lua.globals(); n = m = 0
 for i in exp:
@@ -63,12 +65,14 @@ for i in exp:
     elif where == 'b': n += 1; g.bags[n] = key
     else: m += 1; g.bankbag[m] = key
 lua.execute(open(results).read())
-for f in ('Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
+for f in ('Locale', 'Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
 ev = next(f for f in g.frames.values() if f.scripts['OnEvent'])
 fire = ev.scripts['OnEvent']
 def flush():
     t = list(g.timers.values()); g.timers = lua.table()
     for x in t: x()
+stale = lua.eval('SimlineResults')
+lua.execute('SimlineResults = { format = 1, chars = {} }')   # what a leftover SimlineData folder does
 fire(ev, 'ADDON_LOADED', 'Simline'); fire(ev, 'PLAYER_ENTERING_WORLD'); flush()
 fire(ev, 'BANKFRAME_OPENED'); flush(); fire(ev, 'BANKFRAME_CLOSED')
 out = g.SimlineDB.export['Testo Sterone-Forever']
@@ -96,4 +100,46 @@ g.combat = True; ns.Equip(p.set, None); g.combat = False
 g.SlashCmdList.SIMLINE('ignore |Hitem:280904::|h'); print('\n'.join(g.said.values()))
 assert ns.IsStale(), 'ignored item should ask for a new sim'
 assert '280904:' not in g.SimlineDB.export['Testo Sterone-Forever']
+
+# The companion app: sets as lists, a hint when results should be there, and English texts
+def fresh(locale, res):
+    n = lua.table()
+    g.locale, g.said, g.timers, g.frames = locale, lua.table(), lua.table(), lua.table()
+    lua.execute(res)
+    for f in ('Locale', 'Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, n)
+    e = next(f for f in g.frames.values() if f.scripts['OnEvent'])
+    e.scripts['OnEvent'](e, 'ADDON_LOADED', 'Simline')
+    return n, lambda *a: e.scripts['OnEvent'](e, *a)
+def shown(): return ' '.join(str(f.text) for f in g.frames.values())
+offers = lua.table()
+n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} }''')
+n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
+ev2('PLAYER_ENTERING_WORLD'); flush()
+assert list(offers.values()) == ['Your sim should be done.'], list(offers.values())
+ev2('PLAYER_ENTERING_WORLD'); flush()
+n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} }''')
+n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
+ev2('PLAYER_ENTERING_WORLD'); flush()
+n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} }''')
+n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
+ev2('PLAYER_ENTERING_WORLD'); flush()
+assert len(offers) == 2, 'twice per state of the gear'
+owned = n.OwnedKey(g.SimlineDB.export['Testo Sterone-Forever'])
+wid, went, wsuf = g.worn[1].split(':')
+n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", owned = "%s", unknown = {}, profiles = {'
+  '{ key = "prot_balanced", name = "Schutz", own = true, est = false, dps = 0, threat = 900, taken = 100, health = 8000, set = { { slot = 1, id = %s, e = %s, s = %s } }, alts = {}, '
+  'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } } } } } } }' % (owned, wid, went, wsuf))
+ev2('PLAYER_ENTERING_WORLD')
+assert not n.IsStale()
+g.SimlineDB.pick = None; g.SlashCmdList.SIMLINE('')
+r = n.Results(); r = r[0] if isinstance(r, tuple) else r
+p = r.profiles[1]
+assert p.set[1].id == int(wid) and p.upgrades[1].src == 'Vendor: Bob' and p.lists[1].name == 'BiS balanced' and p.name != 'Schutz', p.name
+st = n.Status(p.set); st = st[0] if isinstance(st, tuple) else st
+assert st[1] == 'worn'
+text = str(list(g.said.values()))
+assert 'New results: 1 of 1' in text, text
+n.Offer('x'); assert g.reloads == 0
+g.SlashCmdList.SIMLINE('share off'); assert g.SimlineDB.chars['Testo Sterone-Forever'].share is False
+g.SlashCmdList.SIMLINE('share on'); assert g.SimlineDB.chars['Testo Sterone-Forever'].share is True
 print('OK')

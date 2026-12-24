@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- The addon speaks English on every client that is not German.
+- One addon folder instead of two: results now go into `Simline`. The old `SimlineData` folder can be deleted.
+- New: with a companion app that delivers the results, a small bar with a button tells you when reloading is worth it.
+- New: a reload button in the window when your gear has changed, and `/simline share off` for characters an app shall not upload.
+- Server: `SIMLINE_SOURCE` and `SIMLINE_SOURCE_KEY` let it fetch jobs from a website, so it needs no open port to the outside.
+
 ## 0.3.1
 
 - Server: several specs are worked out at the same time, each sim on cores of its own. `SIMLINE_SIMS` sets how many.

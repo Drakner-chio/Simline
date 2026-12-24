@@ -1,7 +1,0 @@
-## Interface: 16001
-## Title: |cff4fc3f7Simline|r Data
-## Notes: Results.lua is written by Simline.exe on your computer.
-## Author: Drakner-chio
-## Version: 1
-
-Results.lua

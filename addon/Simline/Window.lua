@@ -1,15 +1,17 @@
 -- Simline: the window. Specs on the left, the best set in the middle, what is worth getting on the right.
 
 local _, ns = ...
+local L = ns.L
 
 local C = {
     win = { 0.051, 0.056, 0.067, 0.97 }, head = { 0.035, 0.039, 0.047, 1 }, card = { 0.078, 0.084, 0.098, 1 },
     line = { 0.14, 0.15, 0.17, 1 }, edge = { 0.19, 0.20, 0.23, 1 }, btn = { 0.12, 0.13, 0.15, 1 }, btnHi = { 0.17, 0.18, 0.21, 1 },
     accent = { 0.31, 0.765, 0.969, 1 }, text = { 0.93, 0.94, 0.96 }, muted = { 0.58, 0.61, 0.67 },
 }
-local STATUS = { worn = "|cff5cd97aangelegt|r", bag = "|cfff2b84dTasche|r", bank = "|cfff2b84dBank|r", gone = "|cffdb5c5cfehlt|r" }
+local STATUS = { worn = "|cff5cd97a" .. L["angelegt"] .. "|r", bag = "|cfff2b84d" .. L["Tasche"] .. "|r", bank = "|cfff2b84d" .. L["Bank"] .. "|r", gone = "|cffdb5c5c" .. L["fehlt"] .. "|r" }
 local SLOTNAME = { "Kopf", "Hals", "Schulter", nil, "Brust", "Taille", "Beine", "Füße", "Handgelenk", "Hände", "Ring 1", "Ring 2", "Schmuck 1", "Schmuck 2",
     "Rücken", "Waffenhand", "Nebenhand", "Distanz" }
+for k, v in pairs(SLOTNAME) do SLOTNAME[k] = L[v] end
 local LIST = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
 
 local win, current
@@ -132,11 +134,14 @@ local function Build()
         r:SetPoint("TOPLEFT", 196, -84 - (i - 1) * 21)
         win.rows[i] = r
     end
-    win.equip = Button(body, "Anlegen", 130, 26, function() ns.Equip(current.set, ns.Refresh) end)
+    win.equip = Button(body, L["Anlegen"], 130, 26, function() ns.Equip(current.set, ns.Refresh) end)
     win.equip:SetPoint("BOTTOMLEFT", 200, 12)
     win.equip:SetOn(true)
-    win.save = Button(body, "Als Set speichern", 150, 26, function() ns.SaveSet(current.name) end)
+    win.save = Button(body, L["Als Set speichern"], 150, 26, function() ns.SaveSet(current.name) end)
     win.save:SetPoint("LEFT", win.equip, "RIGHT", 8, 0)
+
+    win.reload = Button(body, L["Neu laden"], 110, 26, function() ReloadUI() end)
+    win.reload:SetPoint("BOTTOMRIGHT", -14, 12)
 
     win.upTitle = Text(body, 14)
     win.upTitle:SetPoint("TOPLEFT", 600, -42)
@@ -152,7 +157,7 @@ local function Build()
     end
     win.note = Text(body, 12, { 0.95, 0.72, 0.30 })
     win.note:SetPoint("BOTTOMLEFT", 600, 12)
-    win.note:SetWidth(305)
+    win.note:SetWidth(185)
     win.note:SetWordWrap(true)
     win:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     win:SetScript("OnEvent", function()
@@ -172,16 +177,19 @@ local function Clear()
     win.upLists:SetText("")
     win.equip:Hide()
     win.save:Hide()
+    win.reload:Hide()
 end
 
 function ns.Refresh()
     if not win or not win:IsShown() then return end
     local r, sim = ns.Results()
-    win.title:SetText("|cff4fc3f7Simline|r" .. (r and ("  |cff9499aaSim vom %s, WoWSims %s|r"):format(date("%d.%m. %H:%M", r.t), sim or "") or ""))
+    win.title:SetText("|cff4fc3f7Simline|r" .. (r and (L["  |cff9499aaSim vom %s, WoWSims %s|r"]):format(date("%d.%m. %H:%M", r.t), sim or "") or ""))
     Clear()
     if not r or not r.profiles[1] then
-        win.summary:SetText("Noch keine Ergebnisse")
-        win.note:SetText("Bank einmal öffnen, Simline.exe starten, /reload. Wenn es fertig piept, nochmal /reload.")
+        win.summary:SetText(L["Noch keine Ergebnisse"])
+        win.note:SetText(ns.HasApp() and L["Bank einmal öffnen, neu laden, etwa eine Minute warten, nochmal neu laden."]
+            or L["Bank einmal öffnen, Simline.exe starten, /reload. Wenn es fertig piept, nochmal /reload."])
+        win.reload:Show()
         return
     end
     local pick = SimlineDB.pick
@@ -204,11 +212,12 @@ function ns.Refresh()
     end
 
     local notes = {}
-    if ns.IsStale() then notes[#notes + 1] = "Deine Ausrüstung hat sich geändert: /reload für eine neue Simulation." end
-    if #r.profiles < r.total then notes[#notes + 1] = ("Simline rechnet noch (%d von %d)."):format(#r.profiles, r.total) end
-    if not r.bank then notes[#notes + 1] = "Bank noch nicht erfasst: einmal öffnen, dann /reload." end
-    if r.unknown and #r.unknown > 0 then notes[#notes + 1] = ("%d Items kennt WoWSims nicht."):format(#r.unknown) end
+    if ns.IsStale() then notes[#notes + 1] = L["Deine Ausrüstung hat sich geändert: /reload für eine neue Simulation."] end
+    if #r.profiles < r.total then notes[#notes + 1] = (L["Simline rechnet noch (%d von %d)."]):format(#r.profiles, r.total) end
+    if not r.bank then notes[#notes + 1] = L["Bank noch nicht erfasst: einmal öffnen, dann /reload."] end
+    if r.unknown and #r.unknown > 0 then notes[#notes + 1] = (L["%d Items kennt WoWSims nicht."]):format(#r.unknown) end
     win.note:SetText(table.concat(notes, "\n"))
+    win.reload:SetShown(ns.IsStale())
 
     local p = current
     if p.err then
@@ -217,22 +226,22 @@ function ns.Refresh()
         return
     end
     if p.est then
-        win.summary:SetText(p.name .. "  |cfff2b84dgeschätzt, nicht simuliert|r")
+        win.summary:SetText(p.name .. L["  |cfff2b84dgeschätzt, nicht simuliert|r"])
     elseif p.dps > 0 then
         win.summary:SetText(("%.0f DPS"):format(p.dps))
     else
-        win.summary:SetText(("%.0f Bedrohung/s · %.0f Schaden/s erlitten · %.0f Leben"):format(p.threat, p.taken, p.health))
+        win.summary:SetText((L["%.0f Bedrohung/s · %.0f Schaden/s erlitten · %.0f Leben"]):format(p.threat, p.taken, p.health))
     end
     local status, want = ns.Status(p.set)
     local allWorn = true
     for _, s in pairs(status) do allWorn = allWorn and s == "worn" end
-    local line = p.est and "Nach Stat-Gewichten · " or p.own and "" or "Vorlage-Talente · "
+    local line = p.est and L["Nach Stat-Gewichten · "] or p.own and "" or L["Vorlage-Talente · "]
     if allWorn then
-        line = line .. "|cff5cd97aSet ist angelegt|r"
+        line = line .. L["|cff5cd97aSet ist angelegt|r"]
     elseif p.worn then
-        line = line .. "Bei der Sim getragen: " .. Signed(p.worn.score)
+        line = line .. L["Bei der Sim getragen: "] .. Signed(p.worn.score)
         if p.dps == 0 and not p.est then
-            line = line .. (" (Bedr. %s, Schaden %s, Leben %s)"):format(Signed(p.worn.threat, ""), Signed(p.worn.taken, ""), Signed(p.worn.health, ""))
+            line = line .. (L[" (Bedr. %s, Schaden %s, Leben %s)"]):format(Signed(p.worn.threat, ""), Signed(p.worn.taken, ""), Signed(p.worn.health, ""))
         end
     end
     win.detail:SetText(line)
@@ -252,14 +261,14 @@ function ns.Refresh()
             for _, a in ipairs(p.alts or {}) do
                 if a.slot == slot then near[#near + 1] = ("%s (%s)"):format(C_Item.GetItemInfo(a.item.id) or a.item.id, Signed(a.d)) end
             end
-            row.note = #near > 0 and "Fast gleich gut: " .. table.concat(near, ", ") or nil
+            row.note = #near > 0 and L["Fast gleich gut: "] .. table.concat(near, ", ") or nil
             row:Show()
         end
     end
     win.equip:Show()
     win.save:SetShown(allWorn)
 
-    win.upTitle:SetText(#(p.upgrades or {}) > 0 and "Lohnt sich zu holen" or "")
+    win.upTitle:SetText(#(p.upgrades or {}) > 0 and L["Lohnt sich zu holen"] or "")
     local lists = {}
     for _, l in ipairs(p.lists or {}) do lists[#lists + 1] = ("%s %d/%d"):format(l.name, l.have, l.of) end
     win.upLists:SetText(table.concat(lists, " · "))
@@ -268,9 +277,34 @@ function ns.Refresh()
         if not row then break end
         row.text:SetText(row:SetItem(u.id))
         row.right:SetText("|cff5cd97a" .. Signed(u.gain) .. "|r")
-        row.note = ("%s\n%s, aus: %s"):format(u.src ~= "" and u.src or "Herkunft unbekannt", SLOTNAME[u.slot] or "", u.list)
+        row.note = (L["%s\n%s, aus: %s"]):format(u.src ~= "" and u.src or L["Herkunft unbekannt"], SLOTNAME[u.slot] or "", u.list)
         row:Show()
     end
+end
+
+-- A small bar at the top of the screen with a button to reload: only a click may do that.
+local offer
+function ns.Offer(text)
+    if InCombatLockdown() then
+        C_Timer.After(15, function() ns.Offer(text) end)
+        return
+    end
+    if not offer then
+        offer = CreateFrame("Frame", "SimlineOffer", UIParent)
+        offer:SetSize(470, 40)
+        offer:SetPoint("TOP", 0, -90)
+        offer:SetFrameStrata("HIGH")
+        Fill(offer, C.head)
+        offer.text = Text(offer, 14)
+        offer.text:SetPoint("LEFT", 12, 0)
+        local close = Button(offer, "×", 26, 26, function() offer:Hide() end)
+        close:SetPoint("RIGHT", -7, 0)
+        local go = Button(offer, L["Neu laden"], 100, 26, function() ReloadUI() end)
+        go:SetPoint("RIGHT", close, "LEFT", -6, 0)
+        go:SetOn(true)
+    end
+    offer.text:SetText("|cff4fc3f7Simline|r  " .. text)
+    offer:Show()
 end
 
 function ns.Toggle()
@@ -294,7 +328,7 @@ if TooltipDataProcessor and Enum.TooltipDataType then
                 if u.id == data.id then gain = (gain and gain .. ", " or "") .. p.name .. " " .. Signed(u.gain) end
             end
         end
-        if #names > 0 then tip:AddLine("Simline: im besten Set für " .. table.concat(names, ", "), 0.31, 0.765, 0.969, true) end
-        if gain then tip:AddLine("Simline: Upgrade für " .. gain, 0.36, 0.85, 0.48, true) end
+        if #names > 0 then tip:AddLine(L["Simline: im besten Set für "] .. table.concat(names, ", "), 0.31, 0.765, 0.969, true) end
+        if gain then tip:AddLine(L["Simline: Upgrade für "] .. gain, 0.36, 0.85, 0.48, true) end
     end)
 end

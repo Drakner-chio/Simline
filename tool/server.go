@@ -98,6 +98,7 @@ type serverStatus struct {
 	Waiting int    `json:"waiting"`
 	Running bool   `json:"running"`
 	Token   bool   `json:"token"`
+	Source  string `json:"source,omitempty"` // "ok", or what keeps the site's jobs from coming
 	Error   string `json:"error,omitempty"`
 }
 
@@ -112,8 +113,10 @@ type server struct {
 	sim     string
 	problem string
 	sims    int
+	away    bool // busy with a job of the site
 
 	dir, token string
+	src        *source
 	cfg        *config
 }
 
@@ -130,6 +133,7 @@ func runServer() error {
 		return fmt.Errorf("%s ist nicht beschreibbar (Besitzer muss Benutzer %d sein): %w", dir, os.Getuid(), err)
 	}
 	s := newServer(dir, os.Getenv("SIMLINE_TOKEN"))
+	s.src = newSource(os.Getenv("SIMLINE_SOURCE"), os.Getenv("SIMLINE_SOURCE_KEY"))
 	if data, err := os.ReadFile(filepath.Join(dir, "simline.json")); err == nil {
 		json.Unmarshal(data, s.cfg)
 	}
@@ -233,7 +237,13 @@ func (s *server) handler() http.Handler {
 func (s *server) status() serverStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return serverStatus{toolVersion, s.sim, s.sim != "", runtime.NumCPU(), s.sims, len(s.queue), s.running != nil, s.token != "", s.problem}
+	source := ""
+	if s.src != nil {
+		if source = s.src.state(); source == "" {
+			source = "ok"
+		}
+	}
+	return serverStatus{toolVersion, s.sim, s.sim != "", runtime.NumCPU(), s.sims, len(s.queue), s.running != nil || s.away, s.token != "", source, s.problem}
 }
 
 // Called with the lock held.
@@ -381,12 +391,31 @@ func (s *server) work() {
 			checked = time.Now()
 		}
 		if !s.next() {
+			wait := time.Hour
+			if s.src != nil {
+				s.setRunning(true)
+				worked := s.src.work(s.eng)
+				s.setRunning(false)
+				if worked {
+					continue
+				}
+				if wait = 5 * time.Second; s.src.state() != "" {
+					wait = 30 * time.Second
+				}
+			}
 			select {
 			case <-s.wake:
-			case <-time.After(time.Hour):
+			case <-time.After(wait):
 			}
 		}
 	}
+}
+
+// While a job of the site is asked for or done; an empty look takes a moment only.
+func (s *server) setRunning(on bool) {
+	s.mu.Lock()
+	s.away = on
+	s.mu.Unlock()
 }
 
 func (s *server) cachePath(j *job) string {

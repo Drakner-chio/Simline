@@ -2,6 +2,9 @@
 
 local _, ns = ...
 _G.Simline = ns
+local L = ns.L
+-- Taken now: a leftover SimlineData folder of an older version loads later and would put old results over these.
+local results = SimlineResults
 ns.PREFIX = "|cff4fc3f7Simline|r "
 
 local GetInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
@@ -149,10 +152,47 @@ function ns.OwnedKey(export)
     return table.concat(list, ",")
 end
 
+-- The site sends sets as a list with slots, Simline.exe as slot -> item. Here it is always slot -> item.
+local function Normal(char)
+    for _, p in ipairs(char.profiles or {}) do
+        local first = p.set and p.set[1]
+        if first and first.slot then
+            local set = {}
+            for _, i in ipairs(p.set) do set[i.slot] = i end
+            p.set = set
+        end
+        p.name = ns.SpecName(p)
+        for _, u in ipairs(p.upgrades or {}) do u.src = ns.Source(u.src) end
+        for _, l in ipairs(p.lists or {}) do l.name = L[l.name] end
+    end
+    char.profiles, char.normal = char.profiles or {}, true
+    return char
+end
+
 function ns.Results()
-    local all = SimlineResults
-    if type(all) ~= "table" or all.format ~= 1 then return end
-    return all.chars[(ns.CharKey())], all.sim
+    if type(results) ~= "table" or results.format ~= 1 then return end
+    local r = results.chars and results.chars[(ns.CharKey())]
+    if not r then return end
+    return r.normal and r or Normal(r), r.sim or results.sim
+end
+
+-- Whether the companion app brings the results: then a second /reload is all there is to do.
+function ns.HasApp() return type(results) == "table" and results.app == true end
+
+-- When the results should be there: more gear takes longer. Twice at most per state of the gear.
+local function RemindLater()
+    local char, key = ns.Char()
+    if not ns.HasApp() or char.share == false then return end
+    local r, now = ns.Results(), SimlineDB.export[key]
+    local owned = now and ns.OwnedKey(now)
+    if not owned or (r and r.owned == owned) then return end
+    if char.reminded ~= owned then char.reminded, char.reminders = owned, 0 end
+    if char.reminders >= 2 then return end
+    local _, count = owned:gsub(",", "")
+    C_Timer.After(45 + count, function()
+        char.reminders = char.reminders + 1
+        ns.Offer(L["Deine Simulation sollte fertig sein."])
+    end)
 end
 
 local pending
@@ -166,6 +206,7 @@ local function Later()
     end)
 end
 
+local started
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:SetScript("OnEvent", function(_, event, arg)
@@ -183,13 +224,23 @@ f:SetScript("OnEvent", function(_, event, arg)
         local r = ns.Results()
         if r and (char.seen ~= r.t or char.seenCount ~= #r.profiles) then
             char.seen, char.seenCount = r.t, #r.profiles
-            ns.Print(("Neue Ergebnisse: %d von %d Sets fertig. |cffffffff/simline|r öffnet sie."):format(#r.profiles, r.total))
+            ns.Print((L["Neue Ergebnisse: %d von %d Sets fertig. |cffffffff/simline|r öffnet sie."]):format(#r.profiles, r.total))
         end
         Later()
+        -- What was saved at the last /reload is on its way to the sim now.
+        if not started then
+            started = true
+            RemindLater()
+        end
     elseif event == "PLAYER_LOGOUT" then
         pcall(ns.Export)
     elseif event == "BANKFRAME_CLOSED" then
         bankOpen = false
+        local char = ns.Char()
+        if ns.HasApp() and char.share ~= false and char.bank and not char.bankTold then
+            char.bankTold = true
+            ns.Offer(L["Bank erfasst. Neu laden, dann wird simuliert."])
+        end
     else
         if event == "BANKFRAME_OPENED" then bankOpen = true end
         Later()
@@ -204,11 +255,14 @@ SlashCmdList.SIMLINE = function(msg)
     local _, id = ns.LinkKey(rest)
     if cmd == "ignore" and id then
         char.ignore[id] = not char.ignore[id] or nil
-        ns.Print(rest .. (char.ignore[id] and " wird nicht mehr mitgerechnet." or " zählt wieder mit."))
+        ns.Print(rest .. (char.ignore[id] and L[" wird nicht mehr mitgerechnet."] or L[" zählt wieder mit."]))
         ns.Export()
+    elseif cmd == "share" and (rest == "on" or rest == "off") then
+        char.share = rest == "on"
+        ns.Print(char.share and L["Dieser Charakter wird wieder hochgeladen."] or L["Dieser Charakter wird nicht mehr hochgeladen, ab dem nächsten /reload."])
     elseif cmd == "" then
         ns.Toggle()
     else
-        ns.Print("/simline – Fenster öffnen;  /simline ignore [Item] – Item nicht mitrechnen (nochmal: wieder mitrechnen)")
+        ns.Print(L["/simline öffnet das Fenster. /simline ignore [Item] nimmt ein Item aus der Rechnung, nochmal nimmt es wieder rein. /simline share off lädt diesen Charakter nicht mehr hoch."])
     end
 end
