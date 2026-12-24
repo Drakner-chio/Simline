@@ -1,5 +1,6 @@
 ## Interface: 16001
 ## Title: |cff4fc3f7Simline|r
+## Category: Foreverline
 ## Notes: The best sets from your bags and bank, simmed with WoWSims on your computer.
 ## Notes-deDE: Die besten Sets aus Taschen und Bank, simuliert mit WoWSims auf deinem PC.
 ## IconTexture: Interface\AddOns\Simline\media\Logo

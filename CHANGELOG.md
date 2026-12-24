@@ -2,6 +2,7 @@
 
 ## 0.4.1
 
+- The addon now shows up in its own category in the AddOn list, together with the author's other addons.
 - Simline has a logo: in the addon list, on the server's web page and in Unraid.
 - The window names the items WoWSims does not know.
 
