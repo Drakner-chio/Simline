@@ -1,0 +1,300 @@
+-- Simline: the window. Specs on the left, the best set in the middle, what is worth getting on the right.
+
+local _, ns = ...
+
+local C = {
+    win = { 0.051, 0.056, 0.067, 0.97 }, head = { 0.035, 0.039, 0.047, 1 }, card = { 0.078, 0.084, 0.098, 1 },
+    line = { 0.14, 0.15, 0.17, 1 }, edge = { 0.19, 0.20, 0.23, 1 }, btn = { 0.12, 0.13, 0.15, 1 }, btnHi = { 0.17, 0.18, 0.21, 1 },
+    accent = { 0.31, 0.765, 0.969, 1 }, text = { 0.93, 0.94, 0.96 }, muted = { 0.58, 0.61, 0.67 },
+}
+local STATUS = { worn = "|cff5cd97aangelegt|r", bag = "|cfff2b84dTasche|r", bank = "|cfff2b84dBank|r", gone = "|cffdb5c5cfehlt|r" }
+local SLOTNAME = { "Kopf", "Hals", "Schulter", nil, "Brust", "Taille", "Beine", "Füße", "Handgelenk", "Hände", "Ring 1", "Ring 2", "Schmuck 1", "Schmuck 2",
+    "Rücken", "Waffenhand", "Nebenhand", "Distanz" }
+local LIST = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
+
+local win, current
+
+local function Fill(f, c)
+    local t = f:CreateTexture(nil, "BACKGROUND")
+    t:SetAllPoints()
+    t:SetColorTexture(unpack(c))
+    return t
+end
+
+local function Text(parent, size, color)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    fs:SetFont("Fonts\\ARIALN.TTF", size or 13, "")
+    fs:SetTextColor(unpack(color or C.text))
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
+    return fs
+end
+
+local function Button(parent, text, w, h, click)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    b.bg = Fill(b, C.btn)
+    b.label = Text(b, 13)
+    b.label:SetPoint("CENTER")
+    b.label:SetText(text)
+    b:SetScript("OnEnter", function() if not b.on then b.bg:SetColorTexture(unpack(C.btnHi)) end end)
+    b:SetScript("OnLeave", function() if not b.on then b.bg:SetColorTexture(unpack(C.btn)) end end)
+    b:SetScript("OnClick", click)
+    function b:SetOn(on)
+        self.on = on
+        self.bg:SetColorTexture(unpack(on and C.accent or C.btn))
+        self.label:SetTextColor(unpack(on and { 0.04, 0.05, 0.05 } or C.text))
+    end
+    return b
+end
+
+-- One line with an item: its tooltip on hover, its link on shift-click
+local function Row(parent, width)
+    local r = CreateFrame("Button", nil, parent)
+    r:SetSize(width, 21)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(18, 18)
+    r.icon:SetPoint("LEFT", 4, 0)
+    r.right = Text(r, 12)
+    r.right:SetPoint("RIGHT", -6, 0)
+    r.right:SetJustifyH("RIGHT")
+    r.text = Text(r, 13)
+    r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+    r.text:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
+    r:SetScript("OnEnter", function(self)
+        if not self.link then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink(self.link)
+        if self.note then GameTooltip:AddLine(self.note, 0.31, 0.765, 0.969, true) end
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnClick", function(self)
+        if self.link and IsShiftKeyDown() then
+            local _, link = C_Item.GetItemInfo(self.link)
+            if link then ChatEdit_InsertLink(link) end
+        end
+    end)
+    function r:SetItem(id, enchant, suffix)
+        self.link = ("item:%d:%d:0:0:0:0:%d"):format(id, enchant or 0, suffix or 0)
+        self.icon:SetTexture(C_Item.GetItemIconByID(id) or 134400)
+        local name, _, quality = C_Item.GetItemInfo(id)
+        if not name then C_Item.RequestLoadItemDataByID(id) end
+        local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
+        return (color and color.hex or "|cffffffff") .. (name or ("Item " .. id)) .. "|r"
+    end
+    return r
+end
+
+local function Signed(v, unit) return ("%s%.1f%s"):format(v >= 0 and "+" or "−", math.abs(v), unit or " %") end
+
+local function Build()
+    win = CreateFrame("Frame", "SimlineWindow", UIParent)
+    win:SetSize(920, 520)
+    win:SetPoint("CENTER")
+    win:SetFrameStrata("HIGH")
+    win:SetClampedToScreen(true)
+    win:SetMovable(true)
+    win:EnableMouse(true)
+    Fill(win, C.edge)
+    local body = CreateFrame("Frame", nil, win)
+    body:SetPoint("TOPLEFT", 1, -1)
+    body:SetPoint("BOTTOMRIGHT", -1, 1)
+    Fill(body, C.win)
+    local head = CreateFrame("Frame", nil, body)
+    head:SetPoint("TOPLEFT")
+    head:SetPoint("TOPRIGHT")
+    head:SetHeight(30)
+    Fill(head, C.head)
+    head:EnableMouse(true)
+    head:RegisterForDrag("LeftButton")
+    head:SetScript("OnDragStart", function() win:StartMoving() end)
+    head:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
+    win.title = Text(head, 14)
+    win.title:SetPoint("LEFT", 12, 0)
+    local close = Button(head, "×", 30, 30, function() win:Hide() end)
+    close:SetPoint("RIGHT")
+
+    win.left = CreateFrame("Frame", nil, body)
+    win.left:SetPoint("TOPLEFT", 0, -30)
+    win.left:SetPoint("BOTTOMLEFT")
+    win.left:SetWidth(185)
+    Fill(win.left, C.card)
+    win.tabs = {}
+
+    win.summary = Text(body, 14)
+    win.summary:SetPoint("TOPLEFT", 200, -42)
+    win.detail = Text(body, 12, C.muted)
+    win.detail:SetPoint("TOPLEFT", 200, -62)
+    win.rows = {}
+    for i = 1, #LIST do
+        local r = Row(body, 380)
+        r:SetPoint("TOPLEFT", 196, -84 - (i - 1) * 21)
+        win.rows[i] = r
+    end
+    win.equip = Button(body, "Anlegen", 130, 26, function() ns.Equip(current.set, ns.Refresh) end)
+    win.equip:SetPoint("BOTTOMLEFT", 200, 12)
+    win.equip:SetOn(true)
+    win.save = Button(body, "Als Set speichern", 150, 26, function() ns.SaveSet(current.name) end)
+    win.save:SetPoint("LEFT", win.equip, "RIGHT", 8, 0)
+
+    win.upTitle = Text(body, 14)
+    win.upTitle:SetPoint("TOPLEFT", 600, -42)
+    win.upLists = Text(body, 12, C.muted)
+    win.upLists:SetPoint("TOPLEFT", 600, -62)
+    win.upLists:SetWidth(305)
+    win.upLists:SetWordWrap(true)
+    win.ups = {}
+    for i = 1, 15 do
+        local r = Row(body, 312)
+        r:SetPoint("TOPLEFT", 596, -96 - (i - 1) * 21)
+        win.ups[i] = r
+    end
+    win.note = Text(body, 12, { 0.95, 0.72, 0.30 })
+    win.note:SetPoint("BOTTOMLEFT", 600, 12)
+    win.note:SetWidth(305)
+    win.note:SetWordWrap(true)
+    win:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    win:SetScript("OnEvent", function()
+        if win.waiting then return end
+        win.waiting = true
+        C_Timer.After(0.3, function() win.waiting = false; ns.Refresh() end)
+    end)
+    tinsert(UISpecialFrames, "SimlineWindow")
+    win:Hide()
+end
+
+local function Clear()
+    for _, r in ipairs(win.rows) do r:Hide() end
+    for _, r in ipairs(win.ups) do r:Hide() end
+    win.detail:SetText("")
+    win.upTitle:SetText("")
+    win.upLists:SetText("")
+    win.equip:Hide()
+    win.save:Hide()
+end
+
+function ns.Refresh()
+    if not win or not win:IsShown() then return end
+    local r, sim = ns.Results()
+    win.title:SetText("|cff4fc3f7Simline|r" .. (r and ("  |cff9499aaSim vom %s, WoWSims %s|r"):format(date("%d.%m. %H:%M", r.t), sim or "") or ""))
+    Clear()
+    if not r or not r.profiles[1] then
+        win.summary:SetText("Noch keine Ergebnisse")
+        win.note:SetText("Bank einmal öffnen, Simline.exe starten, /reload. Wenn es fertig piept, nochmal /reload.")
+        return
+    end
+    local pick = SimlineDB.pick
+    current = nil
+    for i, p in ipairs(r.profiles) do
+        local tab = win.tabs[i]
+        if not tab then
+            tab = Button(win.left, "", 169, 28, function(self) SimlineDB.pick = self.key; ns.Refresh() end)
+            tab:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 32)
+            win.tabs[i] = tab
+        end
+        tab.key = p.key
+        tab.label:SetText(p.name)
+        tab:Show()
+        if p.key == pick or not current then current = p end
+    end
+    for i, tab in ipairs(win.tabs) do
+        if i > #r.profiles then tab:Hide() end
+        tab:SetOn(tab.key == current.key)
+    end
+
+    local notes = {}
+    if ns.IsStale() then notes[#notes + 1] = "Deine Ausrüstung hat sich geändert: /reload für eine neue Simulation." end
+    if #r.profiles < r.total then notes[#notes + 1] = ("Simline rechnet noch (%d von %d)."):format(#r.profiles, r.total) end
+    if not r.bank then notes[#notes + 1] = "Bank noch nicht erfasst: einmal öffnen, dann /reload." end
+    if r.unknown and #r.unknown > 0 then notes[#notes + 1] = ("%d Items kennt WoWSims nicht."):format(#r.unknown) end
+    win.note:SetText(table.concat(notes, "\n"))
+
+    local p = current
+    if p.err then
+        win.summary:SetText(p.name)
+        win.detail:SetText(p.err)
+        return
+    end
+    if p.est then
+        win.summary:SetText(p.name .. "  |cfff2b84dgeschätzt, nicht simuliert|r")
+    elseif p.dps > 0 then
+        win.summary:SetText(("%.0f DPS"):format(p.dps))
+    else
+        win.summary:SetText(("%.0f Bedrohung/s · %.0f Schaden/s erlitten · %.0f Leben"):format(p.threat, p.taken, p.health))
+    end
+    local status, want = ns.Status(p.set)
+    local allWorn = true
+    for _, s in pairs(status) do allWorn = allWorn and s == "worn" end
+    local line = p.est and "Nach Stat-Gewichten · " or p.own and "" or "Vorlage-Talente · "
+    if allWorn then
+        line = line .. "|cff5cd97aSet ist angelegt|r"
+    elseif p.worn then
+        line = line .. "Bei der Sim getragen: " .. Signed(p.worn.score)
+        if p.dps == 0 and not p.est then
+            line = line .. (" (Bedr. %s, Schaden %s, Leben %s)"):format(Signed(p.worn.threat, ""), Signed(p.worn.taken, ""), Signed(p.worn.health, ""))
+        end
+    end
+    win.detail:SetText(line)
+    local n = 0
+    local bySlot = {}
+    for slot, k in pairs(want) do
+        for _, i in pairs(p.set) do if ns.ItemKey(i) == k then bySlot[slot] = i end end
+    end
+    for _, slot in ipairs(LIST) do
+        local i = bySlot[slot]
+        if i then
+            n = n + 1
+            local row = win.rows[n]
+            row.text:SetText("|cff9499aa" .. SLOTNAME[slot] .. "|r  " .. row:SetItem(i.id, i.e, i.s))
+            row.right:SetText(STATUS[status[slot]])
+            local near = {}
+            for _, a in ipairs(p.alts or {}) do
+                if a.slot == slot then near[#near + 1] = ("%s (%s)"):format(C_Item.GetItemInfo(a.item.id) or a.item.id, Signed(a.d)) end
+            end
+            row.note = #near > 0 and "Fast gleich gut: " .. table.concat(near, ", ") or nil
+            row:Show()
+        end
+    end
+    win.equip:Show()
+    win.save:SetShown(allWorn)
+
+    win.upTitle:SetText(#(p.upgrades or {}) > 0 and "Lohnt sich zu holen" or "")
+    local lists = {}
+    for _, l in ipairs(p.lists or {}) do lists[#lists + 1] = ("%s %d/%d"):format(l.name, l.have, l.of) end
+    win.upLists:SetText(table.concat(lists, " · "))
+    for i, u in ipairs(p.upgrades or {}) do
+        local row = win.ups[i]
+        if not row then break end
+        row.text:SetText(row:SetItem(u.id))
+        row.right:SetText("|cff5cd97a" .. Signed(u.gain) .. "|r")
+        row.note = ("%s\n%s, aus: %s"):format(u.src ~= "" and u.src or "Herkunft unbekannt", SLOTNAME[u.slot] or "", u.list)
+        row:Show()
+    end
+end
+
+function ns.Toggle()
+    if not win then Build() end
+    win:SetShown(not win:IsShown())
+    if win:IsShown() then ns.Export(); ns.Refresh() end
+end
+
+-- Item tooltips say which of the best sets an item belongs to.
+if TooltipDataProcessor and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
+        if tip ~= GameTooltip or not data or not data.id or not SimlineDB then return end
+        local r = ns.Results()
+        if not r then return end
+        local names, gain = {}, nil
+        for _, p in ipairs(r.profiles) do
+            for _, i in pairs(p.set or {}) do
+                if i.id == data.id then names[#names + 1] = p.name break end
+            end
+            for _, u in ipairs(p.upgrades or {}) do
+                if u.id == data.id then gain = (gain and gain .. ", " or "") .. p.name .. " " .. Signed(u.gain) end
+            end
+        end
+        if #names > 0 then tip:AddLine("Simline: im besten Set für " .. table.concat(names, ", "), 0.31, 0.765, 0.969, true) end
+        if gain then tip:AddLine("Simline: Upgrade für " .. gain, 0.36, 0.85, 0.48, true) end
+    end)
+end

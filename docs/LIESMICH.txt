@@ -1,0 +1,39 @@
+SIMLINE
+
+Update
+WoW und Simline.exe schließen, die zwei AddOn-Ordner und Simline.exe ersetzen. simline.json und die Sim bleiben.
+
+Einrichten
+1. Die zwei Ordner aus "AddOns" nach ...\World of Warcraft\_forever_\Interface\AddOns kopieren.
+2. Den Ordner "Programm" irgendwohin legen, z. B. D:\Simline (nicht unter "Programme").
+3. WoW komplett neu starten, einloggen, einmal die Bank öffnen, /reload.
+4. Einmal auf jede Skillung wechseln und kurz warten, damit Simline deine echten Talente kennt.
+   Ohne das rechnet es mit den Vorlagen von WoWSims.
+5. Simline.exe starten. Beim ersten Mal fragt es, ob es WoWSims von GitHub laden darf (j).
+
+Benutzen
+- Simline.exe offen lassen. Nach neuem Loot: /reload, warten bis es piept, nochmal /reload.
+- /simline öffnet das Fenster. "Anlegen" zieht das Set an (nicht im Kampf, Bank-Teile vorher holen).
+- /simline ignore [Item] nimmt ein Teil aus der Rechnung, nochmal eingeben nimmt es wieder rein.
+
+simline.json (neben der exe)
+- "fast": true        gröber, dafür schneller
+- "ownOnly": true     nur Skillungen rechnen, deren Talente Simline bei dir schon gesehen hat
+- "profiles": [...]   nur diese rechnen, z. B. prot_balanced, fury, arms, shadow, cat, bm
+- "server": "http://IP:3345"  ein Simline-Server im Heimnetz rechnet statt deines PCs
+- "serverToken"       dessen Schlüssel, falls einer gesetzt ist
+- "wowPath"           Pfad zum _forever_-Ordner, falls er nicht gefunden wird
+
+Geschätzt statt simuliert
+Heiler und Charaktere unter Stufe 60: WoWSims kann beides nicht. Simline nimmt dort Stat-Gewichte.
+Effekte von Schmuckstücken, Waffen und Setboni zählen dabei nicht mit.
+
+Annahmen der Sim
+Boss Stufe 63, ein Ziel, rund 3 Minuten, Raid-Buffs und Consumables wie in den WoWSims-Vorlagen.
+Teile werden mit der Verzauberung gerechnet, die sie gerade haben.
+"Überleben" = wie lange dein Leben ohne Heilung gegen den erlittenen Schaden reicht.
+"Ausgewogen" = halb Bedrohung, halb Überleben.
+
+Simuliert mit WoWSims: https://github.com/wowsims/forever (MIT)
+Talent-Reihenfolge aus dem WoWSims Exporter: https://github.com/wowsims/exporter (MIT)
+Lizenztexte in LIZENZEN.txt.

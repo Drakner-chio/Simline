@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simline</title>
+<style>
+:root { color-scheme: dark; --bg:#0d0e11; --card:#14161a; --line:#2a2d34; --text:#edeff3; --muted:#9aa0ab; --accent:#4fc3f7; --good:#5cd97a; --warn:#f2b84d; --bad:#e57373 }
+* { box-sizing: border-box }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, "Segoe UI", sans-serif }
+main { max-width:1000px; margin:0 auto; padding:24px 16px 64px }
+header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; margin-bottom:20px }
+h1 { margin:0; font-size:26px; color:var(--accent) }
+#status { color:var(--muted) }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px }
+h2 { font-size:18px; margin:0 0 8px }
+p { margin:0 0 12px; max-width:70ch }
+textarea, input[type=password], select { width:100%; background:#0a0b0d; color:var(--text); border:1px solid #3a3e47; border-radius:6px; padding:10px; font:14px ui-monospace, Consolas, monospace }
+textarea { height:110px; resize:vertical }
+.row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:12px }
+.row select { width:auto; font-family:inherit }
+label { display:inline-flex; gap:8px; align-items:center; min-height:32px }
+button { background:var(--accent); color:#06232f; border:0; border-radius:6px; padding:10px 18px; font:600 16px system-ui, sans-serif; cursor:pointer }
+button:disabled { opacity:.5; cursor:default }
+button.quiet { background:#23262d; color:var(--text) }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+progress { width:100%; height:10px; accent-color:var(--accent) }
+.muted { color:var(--muted) } .good { color:var(--good) } .warn { color:var(--warn) } .bad { color:var(--bad) }
+details { border-top:1px solid var(--line); padding:10px 0 }
+summary { cursor:pointer; display:flex; flex-wrap:wrap; gap:4px 16px }
+summary b { min-width:200px } summary .time { margin-left:auto; color:var(--muted); font-variant-numeric:tabular-nums }
+.cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:8px 32px; padding-top:12px }
+h3 { font-size:14px; color:var(--muted); margin:0 0 4px; font-weight:600 }
+ul { list-style:none; margin:0; padding:0 } li { padding:2px 0; display:flex; gap:10px }
+li .slot { color:var(--muted); min-width:92px; font-size:14px } li .gain { margin-left:auto; color:var(--good); font-variant-numeric:tabular-nums }
+small { color:var(--muted); display:block }
+a { color:var(--accent) }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Simline</h1><span id="status" role="status">Verbinde …</span></header>
+
+<section class="card" id="keycard" hidden>
+<h2>Schlüssel</h2>
+<div class="row"><input type="password" id="key" aria-label="Schlüssel" autocomplete="off"><button id="savekey">Merken</button></div>
+</section>
+
+<section class="card">
+<h2>Charakter</h2>
+<p class="muted">Wähle die Datei <code>Simline.lua</code> aus <code>WTF\Account\…\SavedVariables</code> oder nimm einen Beispiel-Charakter zum Messen.</p>
+<div class="row">
+<button class="quiet" id="pick">Simline.lua wählen</button><input type="file" id="file" accept=".lua" hidden>
+<select id="example" aria-label="Beispiel-Charakter"><option value="">Beispiel-Charakter …</option></select>
+<select id="found" aria-label="Charakter aus der Datei" hidden></select>
+</div>
+<div class="row"><textarea id="export" spellcheck="false" aria-label="Export" placeholder="SIMLINE1;…"></textarea></div>
+<div class="row">
+<label><input type="checkbox" id="fast"> Schnell, etwas gröber</label>
+<label><input type="checkbox" id="own"> Nur bekannte Talente</label>
+<button id="go">Simulieren</button>
+</div>
+<p id="error" class="bad" role="alert"></p>
+</section>
+
+<section class="card" id="result" hidden>
+<h2 id="title"></h2>
+<progress id="bar" max="1" value="0" aria-label="Fortschritt"></progress>
+<p id="step" class="muted"></p>
+<div id="profiles"></div>
+</section>
+<p class="muted">Simuliert mit <a href="https://github.com/wowsims/forever" rel="noreferrer">WoWSims</a>. Fanprojekt, nicht mit Blizzard Entertainment verbunden.</p>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const SLOT = {1:"Kopf",2:"Hals",3:"Schulter",5:"Brust",6:"Taille",7:"Beine",8:"Füße",9:"Handgelenk",10:"Hände",11:"Ring 1",12:"Ring 2",13:"Schmuck 1",14:"Schmuck 2",15:"Rücken",16:"Waffenhand",17:"Nebenhand",18:"Distanz"};
+let key = "", timer = 0, shown = "", open = new Set();
+try { key = localStorage.getItem("simline-key") || "" } catch (e) {}
+const num = (n, d = 0) => n.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = n => (n >= 0 ? "+" : "−") + num(Math.abs(n), 1) + " %";
+const time = s => s < 60 ? num(s, s < 10 ? 1 : 0) + " s" : Math.floor(s / 60) + " min " + Math.round(s % 60) + " s";
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e }
+async function api(path, body) {
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: Object.assign({ "Content-Type": "application/json" }, key ? { Authorization: "Bearer " + key } : {}), body: body && JSON.stringify(body) });
+  const j = await r.json();
+  if (r.status === 401) $("keycard").hidden = false;
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function status() {
+  try {
+    const s = await api("/api/status");
+    $("keycard").hidden = true;
+    $("status").textContent = s.ready ? `Sim ${s.sim} · ${s.threads} Threads · ${s.running ? "rechnet, " + s.waiting + " warten" : "frei"}` : s.error ? "Sim nicht bereit: " + s.error : "Sim wird vorbereitet …";
+    if ($("example").options.length === 1) for (const n of Object.keys(await examples())) $("example").add(new Option(n, n));
+  } catch (e) { $("status").textContent = e.message }
+}
+let ex; async function examples() { return ex || (ex = await api("/api/examples")) }
+$("example").onchange = async () => { if ($("example").value) { $("export").value = (await examples())[$("example").value]; $("found").hidden = true } };
+$("pick").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0]; if (!f) return;
+  const all = [...(await f.text()).matchAll(/"(SIMLINE1;[^"]*)"/g)].map(m => m[1]);
+  $("error").textContent = all.length ? "" : "In der Datei steht kein Simline-Charakter. Im Spiel einmal /reload machen.";
+  $("found").replaceChildren(...all.map(a => new Option((a.match(/;name=([^;]*)/) || [, "?"])[1] + " · Stufe " + (a.match(/;level=(\d+)/) || [, "?"])[1], a)));
+  $("found").hidden = all.length < 2;
+  if (all.length) $("export").value = all[0];
+  $("file").value = "";
+};
+$("found").onchange = () => { $("export").value = $("found").value };
+$("savekey").onclick = () => { key = $("key").value.trim(); try { localStorage.setItem("simline-key", key) } catch (e) {} status() };
+$("go").onclick = async () => {
+  $("error").textContent = ""; $("go").disabled = true; clearTimeout(timer);
+  try {
+    // The server never needs the name.
+    const text = $("export").value.trim().replace(/;name=[^;]*/, "").replace(/;key=[^;]*/, ";key=x");
+    const j = await api("/api/jobs", { export: text, fast: $("fast").checked, ownOnly: $("own").checked });
+    shown = ""; open = new Set(); $("result").hidden = false; show(j); follow(j.id);
+  } catch (e) { $("error").textContent = e.message; $("go").disabled = false }
+};
+async function follow(id, misses = 0) {
+  timer = setTimeout(async () => {
+    try { const j = await api("/api/jobs/" + id); show(j); if (j.state === "waiting" || j.state === "running") follow(id); else { $("go").disabled = false; status() } }
+    catch (e) { if (misses < 20) follow(id, misses + 1); else { $("error").textContent = e.message; $("go").disabled = false } }
+  }, 1000);
+}
+function show(j) {
+  $("title").textContent = { waiting: "Wartet, Platz " + j.position, running: `Rechnet: ${j.done} von ${j.total || "?"}`, done: "Fertig nach " + time(j.seconds) + (j.cached ? " (aus dem Zwischenspeicher)" : ""), error: "Fehler" }[j.state];
+  $("bar").max = j.total || 1; $("bar").value = j.state === "done" ? $("bar").max : j.done;
+  $("step").textContent = j.state === "error" ? j.error : j.state === "running" && j.log.length ? j.log[j.log.length - 1].trim() : "";
+  const state = j.id + j.done; if (state === shown) return; shown = state;
+  $("profiles").replaceChildren(...(j.profiles || []).map(p => {
+    const d = el("details"); d.open = open.has(p.name); d.ontoggle = () => d.open ? open.add(p.name) : open.delete(p.name);
+    const s = el("summary"); s.append(el("b", p.name));
+    if (p.error) s.append(el("span", p.error, "warn"));
+    else if (p.estimated) s.append(el("span", "geschätzt, nicht simuliert", "warn"));
+    else s.append(el("span", p.dps ? num(p.dps) + " DPS" : `${num(p.threat)} Bedrohung/s · ${num(p.taken)} Schaden/s erlitten · ${num(p.health)} Leben`));
+    if (p.worn != null && Math.abs(p.worn) >= .05) s.append(el("span", "getragen " + pct(p.worn), "muted"));
+    s.append(el("span", time(p.seconds), "time")); d.append(s);
+    if (p.error) return d;
+    const cols = el("div", null, "cols"), a = el("div"), b = el("div"), ul = el("ul"), up = el("ul");
+    a.append(el("h3", "Bestes Set"), ul);
+    for (const i of p.set) { const li = el("li"), t = el("span", i.name); if (i.enchant) t.append(el("small", i.enchant)); li.append(el("span", SLOT[i.slot], "slot"), t); ul.append(li) }
+    cols.append(a);
+    if (p.upgrades.length) {
+      b.append(el("h3", "Lohnt sich zu holen"), up);
+      for (const i of p.upgrades) { const li = el("li"), t = el("span", i.name); if (i.source) t.append(el("small", i.source)); li.append(el("span", SLOT[i.slot], "slot"), t, el("span", pct(i.gain), "gain")); up.append(li) }
+      cols.append(b);
+    }
+    d.append(cols); return d;
+  }));
+}
+status(); setInterval(status, 10000);
+</script>
+</body>
+</html>

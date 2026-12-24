@@ -1,0 +1,287 @@
+package main
+
+// Loads the running sim's data and works out the sets of a character. Used by the program on the player's computer
+// and by the server alike.
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	pb "simline/proto"
+)
+
+//go:embed embed
+var files embed.FS
+
+type engine struct {
+	cmd      *exec.Cmd
+	sim      *simClient
+	db       *database
+	version  string
+	lists    map[string][]byte // the wowsims preset files, by our file name
+	profiles []*profile
+	requests map[string]json.RawMessage
+}
+
+// Starts the sim installed in dir and reads what it knows.
+func startEngine(dir string, port int) (*engine, error) {
+	cmd, sim, version, err := startSim(dir, port)
+	if err != nil {
+		return nil, err
+	}
+	e := &engine{cmd: cmd, sim: sim, version: version}
+	if err := e.load(dir); err != nil {
+		e.stop()
+		return nil, err
+	}
+	return e, nil
+}
+
+func (a *engine) load(dir string) error {
+	data, err := a.sim.get("/forever/assets/database/db.json")
+	if err != nil {
+		return err
+	}
+	if a.db, err = loadDatabase(data); err != nil {
+		return err
+	}
+	a.lists = loadLists(dir, a.version)
+	if a.profiles, a.requests, err = loadProfiles(); err != nil {
+		return err
+	}
+	return a.useLive()
+}
+
+func (a *engine) stop() {
+	a.cmd.Process.Kill()
+	a.cmd.Wait()
+}
+
+func (a *engine) alive() bool {
+	_, err := a.sim.get("/version")
+	return err == nil
+}
+
+type options struct {
+	Fast     bool     `json:"fast"`
+	OwnOnly  bool     `json:"ownOnly"`
+	Profiles []string `json:"profiles"`
+}
+
+func (o options) wants(key string) bool {
+	if len(o.Profiles) == 0 {
+		return true
+	}
+	for _, p := range o.Profiles {
+		if p == key {
+			return true
+		}
+	}
+	return false
+}
+
+// Preset gear and rotations of exactly the sim's version from GitHub, kept on disk, with the built-in copies as fallback.
+func loadLists(dir, version string) map[string][]byte {
+	out := map[string][]byte{}
+	cache := filepath.Join(dir, "listen", version)
+	entries, _ := files.ReadDir("embed/lists")
+	fresh, offline := 0, false
+	for _, e := range entries {
+		n := e.Name()
+		data, err := os.ReadFile(filepath.Join(cache, n))
+		if err != nil && !offline && strings.HasPrefix(version, "v") {
+			data, err = fetch("https://raw.githubusercontent.com/wowsims/forever/"+version+"/ui/specs/warrior/"+repoPath(n), 15*time.Second)
+			if err == nil && json.Valid(data) {
+				fresh++
+				writeFile(filepath.Join(cache, n), string(data))
+			} else {
+				offline = err != nil && !strings.Contains(err.Error(), "404")
+			}
+		}
+		if err != nil || !json.Valid(data) {
+			data, _ = files.ReadFile("embed/lists/" + n)
+		}
+		out[n] = data
+	}
+	if fresh > 0 {
+		fmt.Printf("%d aktuelle Listen und Rotationen geladen.\n", fresh)
+	}
+	return out
+}
+
+func repoPath(n string) string {
+	spec, rest := "dps", strings.TrimPrefix(n, "dps_")
+	if strings.HasPrefix(n, "protection_") {
+		spec, rest = "protection", strings.TrimPrefix(n, "protection_")
+	}
+	for _, d := range []string{"gear_sets", "apls"} {
+		if f, ok := strings.CutPrefix(rest, d+"_"); ok {
+			return spec + "/" + d + "/" + f
+		}
+	}
+	return spec + "/" + rest
+}
+
+// Puts the lists and rotations just read from GitHub in place of the built-in ones.
+func (a *engine) useLive() error {
+	for _, p := range a.profiles {
+		if p.Cls != "WARRIOR" {
+			continue
+		}
+		for i := range p.Lists {
+			f := liveLists[liveKey(p)][p.Lists[i].Name]
+			if f == "" {
+				continue
+			}
+			var g struct {
+				Items []*struct{ Id, Enchant, RandomSuffix int32 }
+			}
+			if err := json.Unmarshal(a.lists[f], &g); err != nil {
+				return fmt.Errorf("%s: %w", f, err)
+			}
+			var items [][3]int32
+			for _, x := range g.Items {
+				if x != nil && x.Id != 0 {
+					items = append(items, [3]int32{x.Id, x.Enchant, x.RandomSuffix})
+				}
+			}
+			if len(items) > 0 {
+				p.Lists[i].Items = items
+			}
+		}
+	}
+	return nil
+}
+
+func (a *engine) request(c *character, x plan) (*pb.RaidSimRequest, error) {
+	req := &pb.RaidSimRequest{}
+	if err := lenient.Unmarshal(a.requests[x.p.Request], req); err != nil {
+		return nil, err
+	}
+	pl := req.Raid.Parties[0].Players[0]
+	if f := liveRotations[liveKey(x.p)]; f != "" && c.class == "WARRIOR" {
+		rot := &pb.APLRotation{}
+		if err := lenient.Unmarshal(a.lists[f], rot); err != nil {
+			return nil, fmt.Errorf("Rotation: %w", err)
+		}
+		pl.Rotation = rot
+	}
+	pl.TalentsString = x.talents
+	if r, ok := pb.Race_value["Race"+c.race]; ok && r != 0 {
+		pl.Race = pb.Race(r)
+	}
+	pl.Profession1, pl.Profession2 = 0, 0
+	for i, n := range c.professions {
+		v := pb.Profession(pb.Profession_value[n])
+		if i == 0 {
+			pl.Profession1 = v
+		} else if i == 1 {
+			pl.Profession2 = v
+		}
+	}
+	return req, nil
+}
+
+type logger func(format string, v ...any)
+
+// Works out every wanted spec. step is called after each, so half a result can already be shown.
+func (a *engine) runCharacter(c *character, opt options, log logger, step func(*charResult)) (*charResult, error) {
+	r := &charResult{char: c, at: time.Now()}
+	rule, ok := rules[c.class]
+	if !ok {
+		return nil, fmt.Errorf("Klasse %s kenne ich nicht", c.class)
+	}
+	var pool []ownedItem
+	seen := map[int32]bool{}
+	for _, it := range c.items {
+		info := a.db.items[it.id]
+		if info == nil {
+			if !seen[it.id] {
+				seen[it.id] = true
+				r.unknown = append(r.unknown, it.id)
+			}
+			continue
+		}
+		if info.usable(rule, c.level) {
+			pool = append(pool, it)
+		}
+	}
+	bank := ""
+	if !c.bankSeen {
+		bank = " (Bank noch nicht gesehen, einmal öffnen)"
+	}
+	log("%d brauchbare Teile%s", len(pool), bank)
+	if c.level < simLevel {
+		log("Stufe %d: WoWSims rechnet nur mit %d, darum nach Stat-Gewichten geschätzt.", c.level, simLevel)
+	}
+	var plans []plan
+	for _, x := range plansFor(a.profiles, c) {
+		// One estimate per tank spec: the weights know no goals.
+		if c.level < simLevel && (x.p.Goal == goalSurvival || x.p.Goal == goalThreat) {
+			continue
+		}
+		if opt.wants(x.p.Key) && (x.own || !opt.OwnOnly || len(c.talents) == 0) {
+			plans = append(plans, x)
+		}
+	}
+	r.total = len(plans)
+	step(r)
+	for _, x := range plans {
+		p := x.p
+		start := time.Now()
+		log("%s", p.Name)
+		res, err := a.runProfile(c, x, append([]ownedItem(nil), pool...), opt.Fast, log)
+		if err != nil && !a.alive() {
+			return nil, fmt.Errorf("die Sim ist abgestürzt: %w", err)
+		}
+		if err != nil {
+			log("  übersprungen: %s", err)
+			res = &outcome{p: p, err: err.Error()}
+		} else {
+			res.seconds = time.Since(start).Seconds()
+			line := fmt.Sprintf("  fertig nach %.0f s", res.seconds)
+			if res.worn != nil {
+				line += fmt.Sprintf(", angelegtes Set liegt %.1f %% dahinter", -res.worn.score)
+			}
+			log("%s", line)
+		}
+		r.done = append(r.done, res)
+		step(r)
+	}
+	return r, nil
+}
+
+const simLevel = 60
+
+func (a *engine) runProfile(c *character, x plan, pool []ownedItem, fast bool, log logger) (*outcome, error) {
+	p := x.p
+	if c.level < simLevel && p.Goal != goalEstimate {
+		q := *p
+		q.Goal, q.Lists = goalEstimate, nil
+		p = &q
+	}
+	o := &optimizer{sim: a.sim, db: a.db, char: c, p: p, pool: pool, owned: len(pool), hp: map[string]float64{}, scores: map[[2]int]float64{}, opts: map[int][]int{},
+		fast: fast, log: log}
+	if p.Goal != goalEstimate {
+		req, err := a.request(c, x)
+		if err != nil {
+			return nil, err
+		}
+		o.base = req
+	}
+	if err := o.fillDatabase(); err != nil {
+		return nil, err
+	}
+	res, err := o.run()
+	if err != nil {
+		return nil, err
+	}
+	res.ownTalents, res.talents, res.estimated = x.own, x.talents, p.Goal == goalEstimate
+	return res, nil
+}

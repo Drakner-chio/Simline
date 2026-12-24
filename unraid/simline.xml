@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>simline</Name>
+  <Repository>ghcr.io/drakner-chio/simline:latest</Repository>
+  <Registry>https://github.com/Drakner-chio/simline/pkgs/container/simline</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Drakner-chio/simline/issues</Support>
+  <Project>https://github.com/Drakner-chio/simline</Project>
+  <Overview>Works out the best gear sets of WoW Forever characters with WoWSims. Limit it with CPU pinning: the sim counts the pinned threads.</Overview>
+  <Category>GameServers:</Category>
+  <WebUI>http://[IP]:[PORT:3345]/</WebUI>
+  <Config Name="Port" Target="3345" Default="3345" Mode="tcp" Description="" Type="Port" Display="always" Required="true" Mask="false">3345</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/simline" Mode="rw" Description="The sim and finished results. Owner has to be nobody:users." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/simline</Config>
+  <Config Name="Key" Target="SIMLINE_TOKEN" Default="" Mode="" Description="Optional: only who knows it can send jobs" Type="Variable" Display="always" Required="false" Mask="true"/>
+</Container>

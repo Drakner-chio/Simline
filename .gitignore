@@ -1,0 +1,4 @@
+dist/
+tool/simline
+tool/*.exe
+__pycache__/

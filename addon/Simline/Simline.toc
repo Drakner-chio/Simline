@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cff4fc3f7Simline|r
+## Notes: The best sets from your bags and bank, simmed with WoWSims on your computer.
+## Notes-deDE: Die besten Sets aus Taschen und Bank, simuliert mit WoWSims auf deinem PC.
+## Author: Drakner-chio
+## Version: 0.3.0
+## OptionalDeps: SimlineData
+## SavedVariables: SimlineDB
+
+Talents.lua
+Core.lua
+Equip.lua
+Window.lua

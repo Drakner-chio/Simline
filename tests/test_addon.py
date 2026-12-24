@@ -1,0 +1,99 @@
+# Runs the addon against a small stand-in for the game: export, results, window, equipping.
+import sys, re
+from lupa.lua51 import LuaRuntime
+root = sys.argv[1]; results = sys.argv[2] + '/Interface/AddOns/SimlineData/Results.lua'
+lua = LuaRuntime(unpack_returned_tuples=True)
+lua.execute(r'''
+unpack = unpack
+local mt = {}
+local function widget()
+  local w = { scripts = {}, shown = true, text = "" }
+  return setmetatable(w, mt)
+end
+local impl = {
+  SetScript = function(s, k, f) s.scripts[k] = f end, Show = function(s) s.shown = true end, Hide = function(s) s.shown = false end,
+  SetShown = function(s, v) s.shown = v and true or false end, IsShown = function(s) return s.shown end,
+  SetText = function(s, t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)); s.text = t end,
+  CreateTexture = widget, CreateFontString = widget,
+}
+mt.__index = function(_, k) return impl[k] or function() end end
+frames = {}
+function CreateFrame() local w = widget(); frames[#frames+1] = w; return w end
+UIParent = widget(); GameTooltip = widget(); UISpecialFrames = {}; SlashCmdList = {}
+tinsert = table.insert; date = os.date; time = os.time
+function strsplit(sep, s) local o = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do o[#o+1] = p end; return unpack(o) end
+said = {}; function print(t) said[#said+1] = t end
+timers = {}
+C_Timer = { After = function(_, f) timers[#timers+1] = f end, NewTicker = function(_, f) local t = {}; ticker = f; function t:Cancel() ticker = nil end; return t end }
+Enum = { BagIndex = { Backpack = 0, Bank = -1, CharacterBankTab_1 = 6 } }
+NUM_BAG_SLOTS = 4
+combat = false; function InCombatLockdown() return combat end
+function UnitClass() return "Krieger", "WARRIOR" end
+function UnitFullName() return "Testo", "Sterone" end
+function GetNormalizedRealmName() return "Forever" end
+function UnitRace() return "Orc", "Orc" end
+function UnitLevel() return 60 end
+function GetProfessions() return 1, 2, nil, 4 end
+function GetProfessionInfo(i) return "x", 1, 300, 300, 1, 1, ({164, 186, 0, 356})[i] end
+worn, bags, bankbag, cursor = {}, {}, {}, nil
+local function lk(k) if not k then return end local i, e, s = k:match("(%d+):(%d+):(%d+)"); return ("|cnIQ4:|Hitem:%s:%s:::::%s:60|h[Item]|h|r"):format(i, e == "0" and "" or e, s == "0" and "" or s) end
+function GetInventoryItemLink(_, s) return lk(worn[s]) end
+C_Item = { GetItemInfo = function(l) return "Item " .. tostring(l), "link", 4 end, GetItemInfoInstant = function() return 1, "", "", "INVTYPE_HEAD" end,
+  GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = function() end }
+local function cont(b) return b == 0 and bags or b == 6 and bankbag or {} end
+C_Container = { GetContainerNumSlots = function(b) return (b == 0 or b == 6) and 80 or 0 end, GetContainerItemLink = function(b, s) return lk(cont(b)[s]) end,
+  GetContainerItemInfo = function() return { isLocked = false } end,
+  PickupContainerItem = function(b, s) cursor = { t = cont(b), s = s } end }
+function PickupInventoryItem(s) if cursor then cursor.t[cursor.s], worn[s] = worn[s], cursor.t[cursor.s]; cursor = nil else cursor = { t = worn, s = s } end end
+function CursorHasItem() return cursor ~= nil end function ClearCursor() cursor = nil end
+function IsInventoryItemLocked() return false end
+C_Traits = { GetConfigInfo = function() return { treeIDs = { 1 } } end, GetTreeNodes = function() return { 1, 2 } end,
+  GetNodeInfo = function(_, n) return { currentRank = n == 1 and 5 or 3, activeEntry = { entryID = n } } end,
+  GetEntryInfo = function(_, e) return { definitionID = e == 1 and 135507 or 135488 } end }
+C_ClassTalents = { GetActiveConfigID = function() return 1 end }
+''')
+ns = lua.table()
+load = lua.eval('function(src, name, ns) local f, e = loadstring(src, name); if not f then error(e) end; f("Simline", ns) end')
+sv = open(results.replace('Interface/AddOns/SimlineData/Results.lua', 'WTF/Account/TEST/SavedVariables/Simline.lua')).read()
+exp = re.search(r'items=([^"]*)', sv).group(1).split(',')
+g = lua.globals(); n = m = 0
+for i in exp:
+    key, where = i.rsplit(':', 1)
+    if where[0] == 'e': g.worn[int(where[1:])] = key
+    elif where == 'b': n += 1; g.bags[n] = key
+    else: m += 1; g.bankbag[m] = key
+lua.execute(open(results).read())
+for f in ('Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
+ev = next(f for f in g.frames.values() if f.scripts['OnEvent'])
+fire = ev.scripts['OnEvent']
+def flush():
+    t = list(g.timers.values()); g.timers = lua.table()
+    for x in t: x()
+fire(ev, 'ADDON_LOADED', 'Simline'); fire(ev, 'PLAYER_ENTERING_WORLD'); flush()
+fire(ev, 'BANKFRAME_OPENED'); flush(); fire(ev, 'BANKFRAME_CLOSED')
+out = g.SimlineDB.export['Testo Sterone-Forever']
+print(out[:260])
+assert 'tal.3=03--05' in out, out
+assert sorted(out.split('items=')[1].split(',')) == sorted(exp), 'export differs from the bags'
+assert not ns.IsStale(), 'fresh results count as stale'
+g.SlashCmdList.SIMLINE(''); 
+r = ns.Results(); r = r[0] if isinstance(r, tuple) else r
+for p in r.profiles.values():
+    g.SimlineDB.pick = p.key; ns.Refresh()
+    st = ns.Status(p.set); st = st[0] if isinstance(st, tuple) else st
+    c = {}
+    for v in st.values(): c[v] = c.get(v, 0) + 1
+    assert 'gone' not in c, (p.key, dict(st.items()))
+    # out of the bank first, as the player does
+    for s, v in list(g.bankbag.items()): n += 1; g.bags[n] = v; g.bankbag[s] = None
+    ns.Equip(p.set, None); k = 0
+    while g.ticker and k < 200: g.ticker(); k += 1
+    st = ns.Status(p.set); st = st[0] if isinstance(st, tuple) else st
+    assert all(v == 'worn' for v in st.values()), (p.key, dict(st.items()))
+    print(p.key, c, 'angelegt nach', k, 'Schritten')
+fire(ev, 'BAG_UPDATE_DELAYED'); flush()
+g.combat = True; ns.Equip(p.set, None); g.combat = False
+g.SlashCmdList.SIMLINE('ignore |Hitem:280904::|h'); print('\n'.join(g.said.values()))
+assert ns.IsStale(), 'ignored item should ask for a new sim'
+assert '280904:' not in g.SimlineDB.export['Testo Sterone-Forever']
+print('OK')
