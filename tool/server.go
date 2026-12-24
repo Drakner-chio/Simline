@@ -30,6 +30,7 @@ const (
 	maxItems   = 800
 	maxWaiting = 50
 	keepJobs   = 24 * time.Hour
+	simPorts   = 13350
 )
 
 type jobRequest struct {
@@ -93,6 +94,7 @@ type serverStatus struct {
 	Sim     string `json:"sim"`
 	Ready   bool   `json:"ready"`
 	Threads int    `json:"threads"`
+	Sims    int    `json:"sims"`
 	Waiting int    `json:"waiting"`
 	Running bool   `json:"running"`
 	Token   bool   `json:"token"`
@@ -109,6 +111,7 @@ type server struct {
 	eng     *engine // only the worker touches it
 	sim     string
 	problem string
+	sims    int
 
 	dir, token string
 	cfg        *config
@@ -130,6 +133,8 @@ func runServer() error {
 	if data, err := os.ReadFile(filepath.Join(dir, "simline.json")); err == nil {
 		json.Unmarshal(data, s.cfg)
 	}
+	// The sims count up from here, clear of the server's own port, whatever an older simline.json says.
+	s.cfg.Port = simPorts
 	fmt.Printf("Simline-Server %s, %d Threads, simuliert mit WoWSims (https://github.com/wowsims/forever)\n", toolVersion, runtime.NumCPU())
 	go s.work()
 	go func() {
@@ -140,6 +145,14 @@ func runServer() error {
 	}()
 	srv := &http.Server{Addr: ":" + env("SIMLINE_PORT", "3345"), Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, WriteTimeout: time.Minute}
 	return srv.ListenAndServe()
+}
+
+// Sims beside each other: about six threads each, or as many as asked for.
+func simCount(threads int, asked string) int {
+	if n, err := strconv.Atoi(asked); err == nil && n > 0 {
+		return min(n, threads, 16)
+	}
+	return min(max(threads/6, 1), 8)
 }
 
 func newServer(dir, token string) *server {
@@ -220,7 +233,7 @@ func (s *server) handler() http.Handler {
 func (s *server) status() serverStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return serverStatus{toolVersion, s.sim, s.sim != "", runtime.NumCPU(), len(s.queue), s.running != nil, s.token != "", s.problem}
+	return serverStatus{toolVersion, s.sim, s.sim != "", runtime.NumCPU(), s.sims, len(s.queue), s.running != nil, s.token != "", s.problem}
 }
 
 // Called with the lock held.
@@ -333,12 +346,15 @@ func (s *server) prepare(check bool) error {
 		}
 	}
 	if s.eng == nil {
-		e, err := startEngine(s.dir, s.cfg.Port)
+		e, err := startEngine(s.dir, s.cfg.Port, simCount(runtime.NumCPU(), os.Getenv("SIMLINE_SIMS")))
 		if err != nil {
 			return err
 		}
 		s.eng = e
-		fmt.Println("Sim bereit:", e.version)
+		fmt.Printf("Sim bereit: %s, %d nebeneinander\n", e.version, len(e.sims))
+		s.mu.Lock()
+		s.sims = len(e.sims)
+		s.mu.Unlock()
 	}
 	return nil
 }
@@ -406,25 +422,16 @@ func (s *server) next() bool {
 		j.Log = append(j.Log[:len(j.Log):len(j.Log)], fmt.Sprintf(f, v...))
 		s.mu.Unlock()
 	}
-	err := func() (err error) {
-		// A character nobody thought of must not take the server down.
-		defer func() {
-			if p := recover(); p != nil {
-				err = fmt.Errorf("interner Fehler: %v", p)
-			}
-		}()
-		_, err = s.eng.runCharacter(j.char, j.opt, log, func(r *charResult) {
-			block := renderChar(r)
-			var views []profileView
-			for _, o := range r.done {
-				views = append(views, s.eng.profileView(o))
-			}
-			s.mu.Lock()
-			j.Block, j.Profiles, j.Done, j.Total, j.Seconds = block, views, len(r.done), r.total, time.Since(start).Seconds()
-			s.mu.Unlock()
-		})
-		return err
-	}()
+	_, err := s.eng.runCharacter(j.char, j.opt, log, func(r *charResult) {
+		block := renderChar(r)
+		var views []profileView
+		for _, o := range r.done {
+			views = append(views, s.eng.profileView(o))
+		}
+		s.mu.Lock()
+		j.Block, j.Profiles, j.Done, j.Total, j.Seconds = block, views, len(r.done), r.total, time.Since(start).Seconds()
+		s.mu.Unlock()
+	})
 	s.mu.Lock()
 	j.Seconds = time.Since(start).Seconds()
 	if err != nil {

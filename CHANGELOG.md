@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Server: several specs are worked out at the same time, each sim on cores of its own. `SIMLINE_SIMS` sets how many.
+
 ## 0.3.0
 
 - New: a server that does the computing, as a Docker image with a web page, a queue and a cache for finished jobs.

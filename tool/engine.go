@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	pb "simline/proto"
@@ -20,8 +21,8 @@ import (
 var files embed.FS
 
 type engine struct {
-	cmd      *exec.Cmd
-	sim      *simClient
+	cmds     []*exec.Cmd
+	sims     []*simClient // each works on a spec of its own
 	db       *database
 	version  string
 	lists    map[string][]byte // the wowsims preset files, by our file name
@@ -29,13 +30,28 @@ type engine struct {
 	requests map[string]json.RawMessage
 }
 
-// Starts the sim installed in dir and reads what it knows.
-func startEngine(dir string, port int) (*engine, error) {
-	cmd, sim, version, err := startSim(dir, port)
-	if err != nil {
-		return nil, err
+// Starts the sim installed in dir, count times on separate cores, and reads what it knows. One sim gains little from
+// many cores, several beside each other do.
+func startEngine(dir string, port, count int) (*engine, error) {
+	e := &engine{}
+	groups := []cpuSet(nil)
+	if count > 1 {
+		if groups = cpuGroups(count); groups == nil {
+			count = 1
+		}
 	}
-	e := &engine{cmd: cmd, sim: sim, version: version}
+	for i := 0; i < count; i++ {
+		var g *cpuSet
+		if groups != nil {
+			g = &groups[i]
+		}
+		cmd, sim, version, err := startSim(dir, port+i, g)
+		if err != nil {
+			e.stop()
+			return nil, err
+		}
+		e.cmds, e.sims, e.version = append(e.cmds, cmd), append(e.sims, sim), version
+	}
 	if err := e.load(dir); err != nil {
 		e.stop()
 		return nil, err
@@ -44,7 +60,7 @@ func startEngine(dir string, port int) (*engine, error) {
 }
 
 func (a *engine) load(dir string) error {
-	data, err := a.sim.get("/forever/assets/database/db.json")
+	data, err := a.sims[0].get("/forever/assets/database/db.json")
 	if err != nil {
 		return err
 	}
@@ -59,13 +75,19 @@ func (a *engine) load(dir string) error {
 }
 
 func (a *engine) stop() {
-	a.cmd.Process.Kill()
-	a.cmd.Wait()
+	for _, c := range a.cmds {
+		c.Process.Kill()
+		c.Wait()
+	}
 }
 
 func (a *engine) alive() bool {
-	_, err := a.sim.get("/version")
-	return err == nil
+	for _, s := range a.sims {
+		if _, err := s.get("/version"); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 type options struct {
@@ -232,41 +254,90 @@ func (a *engine) runCharacter(c *character, opt options, log logger, step func(*
 	}
 	r.total = len(plans)
 	step(r)
-	for _, x := range plans {
-		p := x.p
-		start := time.Now()
-		log("%s", p.Name)
-		res, err := a.runProfile(c, x, append([]ownedItem(nil), pool...), opt.Fast, log)
-		if err != nil && !a.alive() {
-			return nil, fmt.Errorf("die Sim ist abgestürzt: %w", err)
-		}
-		if err != nil {
-			log("  übersprungen: %s", err)
-			res = &outcome{p: p, err: err.Error()}
-		} else {
-			res.seconds = time.Since(start).Seconds()
-			line := fmt.Sprintf("  fertig nach %.0f s", res.seconds)
-			if res.worn != nil {
-				line += fmt.Sprintf(", angelegtes Set liegt %.1f %% dahinter", -res.worn.score)
+	// Several specs at once, shown in the order of the plans.
+	var (
+		mu    sync.Mutex
+		wg    sync.WaitGroup
+		next  int
+		crash error
+		found = make([]*outcome, len(plans))
+	)
+	for _, sim := range a.sims {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				mu.Lock()
+				i := next
+				next++
+				stop := crash != nil || i >= len(plans)
+				mu.Unlock()
+				if stop {
+					return
+				}
+				res, err := a.runPlan(sim, c, plans[i], pool, opt.Fast, log)
+				mu.Lock()
+				if err != nil {
+					crash = err
+				} else {
+					found[i], r.done = res, nil
+					for _, o := range found {
+						if o != nil {
+							r.done = append(r.done, o)
+						}
+					}
+					step(r)
+				}
+				mu.Unlock()
 			}
-			log("%s", line)
-		}
-		r.done = append(r.done, res)
-		step(r)
+		}()
 	}
-	return r, nil
+	wg.Wait()
+	return r, crash
+}
+
+// One spec. An error here means the sim is gone; a spec that cannot be worked out is a result with a reason.
+func (a *engine) runPlan(sim *simClient, c *character, x plan, pool []ownedItem, fast bool, log logger) (res *outcome, err error) {
+	defer func() {
+		// A character nobody thought of must not take the server down.
+		if p := recover(); p != nil {
+			err = fmt.Errorf("interner Fehler: %v", p)
+		}
+	}()
+	p, start := x.p, time.Now()
+	say := log
+	if len(a.sims) > 1 {
+		say = func(f string, v ...any) { log("%s: %s", p.Name, strings.TrimSpace(fmt.Sprintf(f, v...))) }
+	} else {
+		log("%s", p.Name)
+	}
+	res, bad := a.runProfile(sim, c, x, append([]ownedItem(nil), pool...), fast, say)
+	if bad != nil {
+		if _, gone := sim.get("/version"); gone != nil {
+			return nil, fmt.Errorf("die Sim ist abgestürzt: %w", bad)
+		}
+		say("  übersprungen: %s", bad)
+		return &outcome{p: p, err: bad.Error()}, nil
+	}
+	res.seconds = time.Since(start).Seconds()
+	line := fmt.Sprintf("  fertig nach %.0f s", res.seconds)
+	if res.worn != nil {
+		line += fmt.Sprintf(", angelegtes Set liegt %.1f %% dahinter", -res.worn.score)
+	}
+	say("%s", line)
+	return res, nil
 }
 
 const simLevel = 60
 
-func (a *engine) runProfile(c *character, x plan, pool []ownedItem, fast bool, log logger) (*outcome, error) {
+func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedItem, fast bool, log logger) (*outcome, error) {
 	p := x.p
 	if c.level < simLevel && p.Goal != goalEstimate {
 		q := *p
 		q.Goal, q.Lists = goalEstimate, nil
 		p = &q
 	}
-	o := &optimizer{sim: a.sim, db: a.db, char: c, p: p, pool: pool, owned: len(pool), hp: map[string]float64{}, scores: map[[2]int]float64{}, opts: map[int][]int{},
+	o := &optimizer{sim: sim, db: a.db, char: c, p: p, pool: pool, owned: len(pool), hp: map[string]float64{}, scores: map[[2]int]float64{}, opts: map[int][]int{},
 		fast: fast, log: log}
 	if p.Goal != goalEstimate {
 		req, err := a.request(c, x)

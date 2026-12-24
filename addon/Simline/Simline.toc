@@ -3,7 +3,7 @@
 ## Notes: The best sets from your bags and bank, simmed with WoWSims on your computer.
 ## Notes-deDE: Die besten Sets aus Taschen und Bank, simuliert mit WoWSims auf deinem PC.
 ## Author: Drakner-chio
-## Version: 0.3.0
+## Version: 0.3.1
 ## OptionalDeps: SimlineData
 ## SavedVariables: SimlineDB
 

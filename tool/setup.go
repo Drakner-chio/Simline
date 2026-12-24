@@ -164,12 +164,12 @@ func installSim(dir string, data []byte, want string) error {
 	return fmt.Errorf("im Release fehlt %s", filepath.Base(target))
 }
 
-func startSim(dir string, port int) (*exec.Cmd, *simClient, string, error) {
+func startSim(dir string, port int, group *cpuSet) (*exec.Cmd, *simClient, string, error) {
 	addr := fmt.Sprintf("localhost:%d", port)
 	cl := newSimClient("http://" + addr)
 	cmd := exec.Command(simExe(dir), "-launch=false", "-nvc", "-host", addr)
 	cmd.Env = append(os.Environ(), "DO_NOT_TRACK=1")
-	if err := cmd.Start(); err != nil {
+	if err := startOn(cmd, group); err != nil {
 		return nil, nil, "", err
 	}
 	for i := 0; i < 120; i++ {
@@ -181,5 +181,6 @@ func startSim(dir string, port int) (*exec.Cmd, *simClient, string, error) {
 		}
 	}
 	cmd.Process.Kill()
+	cmd.Wait()
 	return nil, nil, "", fmt.Errorf("die Sim startet nicht (Port %d belegt?)", port)
 }

@@ -108,3 +108,15 @@ func TestFullQueue(t *testing.T) {
 		t.Error(w.Code)
 	}
 }
+
+func TestSimCount(t *testing.T) {
+	for _, x := range []struct {
+		threads int
+		asked   string
+		want    int
+	}{{24, "", 4}, {4, "", 1}, {40, "", 6}, {24, "2", 2}, {4, "9", 4}, {24, "x", 4}} {
+		if got := simCount(x.threads, x.asked); got != x.want {
+			t.Error(x, got)
+		}
+	}
+}

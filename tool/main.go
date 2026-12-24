@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var toolVersion = "0.3.0"
+var toolVersion = "0.3.1"
 
 func savedFiles(wow string) []string {
 	m, _ := filepath.Glob(filepath.Join(wow, "WTF", "Account", "*", "SavedVariables", "Simline.lua"))
@@ -94,7 +94,7 @@ func main() {
 		if err := ensureSim(dir, cfg, in); err != nil {
 			fail(in, err)
 		}
-		eng, err := startEngine(dir, cfg.Port)
+		eng, err := startEngine(dir, cfg.Port, 1)
 		if err != nil {
 			fail(in, err)
 		}

@@ -92,7 +92,7 @@ async function status() {
   try {
     const s = await api("/api/status");
     $("keycard").hidden = true;
-    $("status").textContent = s.ready ? `Sim ${s.sim} · ${s.threads} Threads · ${s.running ? "rechnet, " + s.waiting + " warten" : "frei"}` : s.error ? "Sim nicht bereit: " + s.error : "Sim wird vorbereitet …";
+    $("status").textContent = s.ready ? `Sim ${s.sim} · ${s.threads} Threads${s.sims > 1 ? ", " + s.sims + " Sims nebeneinander" : ""} · ${s.running ? "rechnet, " + s.waiting + " warten" : "frei"}` : s.error ? "Sim nicht bereit: " + s.error : "Sim wird vorbereitet …";
     if ($("example").options.length === 1) for (const n of Object.keys(await examples())) $("example").add(new Option(n, n));
   } catch (e) { $("status").textContent = e.message }
 }
