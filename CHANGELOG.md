@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Simline has a logo: in the addon list, on the server's web page and in Unraid.
+- The window names the items WoWSims does not know.
+
 ## 0.4.0
 
 - The addon speaks English on every client that is not German.

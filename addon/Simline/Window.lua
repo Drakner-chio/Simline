@@ -215,7 +215,11 @@ function ns.Refresh()
     if ns.IsStale() then notes[#notes + 1] = L["Deine Ausrüstung hat sich geändert: /reload für eine neue Simulation."] end
     if #r.profiles < r.total then notes[#notes + 1] = (L["Simline rechnet noch (%d von %d)."]):format(#r.profiles, r.total) end
     if not r.bank then notes[#notes + 1] = L["Bank noch nicht erfasst: einmal öffnen, dann /reload."] end
-    if r.unknown and #r.unknown > 0 then notes[#notes + 1] = (L["%d Items kennt WoWSims nicht."]):format(#r.unknown) end
+    if r.unknown and #r.unknown > 0 then
+        local names = {}
+        for i = 1, math.min(#r.unknown, 3) do names[i] = C_Item.GetItemInfo(r.unknown[i]) or ("#" .. r.unknown[i]) end
+        notes[#notes + 1] = L["Kennt WoWSims nicht: %s"]:format(table.concat(names, ", ") .. (#r.unknown > 3 and " …" or ""))
+    end
     win.note:SetText(table.concat(notes, "\n"))
     win.reload:SetShown(ns.IsStale())
 
@@ -244,7 +248,7 @@ function ns.Refresh()
             line = line .. (L[" (Bedr. %s, Schaden %s, Leben %s)"]):format(Signed(p.worn.threat, ""), Signed(p.worn.taken, ""), Signed(p.worn.health, ""))
         end
     end
-    win.detail:SetText(line)
+    win.detail:SetText((line:gsub(" · $", "")))
     local n = 0
     local bySlot = {}
     for slot, k in pairs(want) do

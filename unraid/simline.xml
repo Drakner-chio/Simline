@@ -10,6 +10,7 @@
   <Project>https://github.com/Drakner-chio/simline</Project>
   <Overview>Works out the best gear sets of WoW Forever characters with WoWSims. Limit it with CPU pinning: the sim counts the pinned threads.</Overview>
   <Category>GameServers:</Category>
+  <Icon>https://raw.githubusercontent.com/Drakner-chio/Simline/main/docs/logo/simline.png</Icon>
   <WebUI>http://[IP]:[PORT:3345]/</WebUI>
   <Config Name="Port" Target="3345" Default="3345" Mode="tcp" Description="" Type="Port" Display="always" Required="true" Mask="false">3345</Config>
   <Config Name="Data" Target="/data" Default="/mnt/user/appdata/simline" Mode="rw" Description="The sim and finished results. Owner has to be nobody:users." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/simline</Config>

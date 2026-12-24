@@ -1,6 +1,8 @@
+<img src="docs/logo/simline.png" width="96" alt="">
+
 # Simline
 
-*Finds the best gear sets of your WoW Forever characters by simming what is in their bags and bank with [WoWSims](https://github.com/wowsims/forever). An addon, a Windows program and an optional server that does the computing. Everything speaks German for now.*
+*Finds the best gear sets of your WoW Forever characters by simming what is in their bags and bank with [WoWSims](https://github.com/wowsims/forever). An addon, a Windows program and an optional server that does the computing. The addon speaks English and German, the rest German.*
 
 Simline sucht aus allem, was dein Charakter besitzt, das beste Set für jede Skillung und zieht es auf Wunsch an.
 

@@ -16,3 +16,6 @@ VOLUME /data
 EXPOSE 3345
 HEALTHCHECK --interval=60s --timeout=6s --start-period=30s CMD ["simline", "-health"]
 ENTRYPOINT ["simline", "-server"]
+# Unraid shows these for containers made without the template, too.
+LABEL net.unraid.docker.icon="https://raw.githubusercontent.com/Drakner-chio/Simline/main/docs/logo/simline.png" \
+      net.unraid.docker.webui="http://[IP]:[PORT:3345]/"

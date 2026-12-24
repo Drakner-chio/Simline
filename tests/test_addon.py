@@ -10,11 +10,12 @@ local function widget()
   local w = { scripts = {}, shown = true, text = "" }
   return setmetatable(w, mt)
 end
+texts = {}
 local impl = {
   SetScript = function(s, k, f) s.scripts[k] = f end, Show = function(s) s.shown = true end, Hide = function(s) s.shown = false end,
   SetShown = function(s, v) s.shown = v and true or false end, IsShown = function(s) return s.shown end,
   SetText = function(s, t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)); s.text = t end,
-  CreateTexture = widget, CreateFontString = widget,
+  CreateTexture = widget, CreateFontString = function() local w = widget(); texts[#texts+1] = w; return w end,
 }
 mt.__index = function(_, k) return impl[k] or function() end end
 frames = {}
@@ -111,6 +112,7 @@ def fresh(locale, res):
     e.scripts['OnEvent'](e, 'ADDON_LOADED', 'Simline')
     return n, lambda *a: e.scripts['OnEvent'](e, *a)
 def shown(): return ' '.join(str(f.text) for f in g.frames.values())
+def n_texts(): return list(g.texts.values())
 offers = lua.table()
 n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} }''')
 n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
@@ -126,7 +128,7 @@ ev2('PLAYER_ENTERING_WORLD'); flush()
 assert len(offers) == 2, 'twice per state of the gear'
 owned = n.OwnedKey(g.SimlineDB.export['Testo Sterone-Forever'])
 wid, went, wsuf = g.worn[1].split(':')
-n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", owned = "%s", unknown = {}, profiles = {'
+n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", owned = "%s", unknown = { 7, 8 }, profiles = {'
   '{ key = "prot_balanced", name = "Schutz", own = true, est = false, dps = 0, threat = 900, taken = 100, health = 8000, set = { { slot = 1, id = %s, e = %s, s = %s } }, alts = {}, '
   'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } } } } } } }' % (owned, wid, went, wsuf))
 ev2('PLAYER_ENTERING_WORLD')
@@ -137,6 +139,7 @@ p = r.profiles[1]
 assert p.set[1].id == int(wid) and p.upgrades[1].src == 'Vendor: Bob' and p.lists[1].name == 'BiS balanced' and p.name != 'Schutz', p.name
 st = n.Status(p.set); st = st[0] if isinstance(st, tuple) else st
 assert st[1] == 'worn'
+assert any('Not known to WoWSims: Item 7, Item 8' in str(f.text) for f in n_texts()), 'unknown items'
 text = str(list(g.said.values()))
 assert 'New results: 1 of 1' in text, text
 n.Offer('x'); assert g.reloads == 0

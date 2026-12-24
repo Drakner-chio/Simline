@@ -35,7 +35,7 @@ if not german then
         ["Deine Ausrüstung hat sich geändert: /reload für eine neue Simulation."] = "Your gear has changed: /reload for a new sim.",
         ["Simline rechnet noch (%d von %d)."] = "Still simming (%d of %d).",
         ["Bank noch nicht erfasst: einmal öffnen, dann /reload."] = "Bank not seen yet: open it once, then /reload.",
-        ["%d Items kennt WoWSims nicht."] = "%d items are not known to WoWSims.",
+        ["Kennt WoWSims nicht: %s"] = "Not known to WoWSims: %s",
         ["  |cfff2b84dgeschätzt, nicht simuliert|r"] = "  |cfff2b84destimated, not simmed|r",
         ["%.0f Bedrohung/s · %.0f Schaden/s erlitten · %.0f Leben"] = "%.0f threat/s · %.0f damage/s taken · %.0f health",
         ["Nach Stat-Gewichten · "] = "By stat weights · ",

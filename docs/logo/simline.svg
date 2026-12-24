@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <rect x="10" y="10" width="380" height="380" rx="72" fill="#4fc3f7"/>
+  <rect x="33" y="33" width="334" height="334" rx="52" fill="#1a1c21"/>
+  <!-- breastplate -->
+  <path d="M142 92 C162 126 238 126 258 92 L292 112 L292 262 C272 300 238 322 200 336 C162 322 128 300 108 262 L108 112 Z"
+        fill="#243b48" stroke="#4fc3f7" stroke-width="20" stroke-linejoin="round"/>
+  <!-- shoulder plates, cut free of the breastplate -->
+  <g fill="#4fc3f7" stroke="#1a1c21" stroke-width="12" stroke-linejoin="round">
+    <path d="M144 72 C100 68 62 96 50 152 L54 196 C78 200 102 192 118 174 C120 136 128 104 144 72 Z"/>
+    <path d="M256 72 C300 68 338 96 350 152 L346 196 C322 200 298 192 282 174 C280 136 272 104 256 72 Z"/>
+  </g>
+  <!-- the sims, the best one last -->
+  <rect x="138" y="222" width="34" height="50" rx="7" fill="#4fc3f7" opacity=".55"/>
+  <rect x="183" y="188" width="34" height="84" rx="7" fill="#4fc3f7" opacity=".8"/>
+  <rect x="228" y="148" width="34" height="124" rx="7" fill="#fff"/>
+</svg>

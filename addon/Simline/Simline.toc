@@ -2,8 +2,9 @@
 ## Title: |cff4fc3f7Simline|r
 ## Notes: The best sets from your bags and bank, simmed with WoWSims on your computer.
 ## Notes-deDE: Die besten Sets aus Taschen und Bank, simuliert mit WoWSims auf deinem PC.
+## IconTexture: Interface\AddOns\Simline\media\Logo
 ## Author: Drakner-chio
-## Version: 0.4.0
+## Version: 0.4.1
 ## SavedVariables: SimlineDB
 
 Results.lua
