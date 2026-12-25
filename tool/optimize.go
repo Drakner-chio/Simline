@@ -644,6 +644,7 @@ type outcome struct {
 	seconds    float64
 	alts       []close_
 	upgrades   []upgrade
+	fight      string              // which fight this is: raid, boss, pack
 	scenes     map[string]*outcome // the same spec in a dungeon
 	missing    map[string][2]int   // list name: owned, total
 	err        string

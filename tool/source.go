@@ -149,7 +149,7 @@ func (a *engine) resultJSON(r *charResult) map[string]any {
 	if unknown == nil {
 		unknown = []int32{}
 	}
-	return m{"sim": a.version, "t": r.at.Unix(), "total": r.total, "bank": r.char.bankSeen, "owned": r.char.owned, "unknown": unknown, "profiles": profiles}
+	return m{"sim": a.version, "t": r.at.Unix(), "total": r.total, "bank": r.char.bankSeen, "owned": r.char.owned, "want": r.char.ticked(), "unknown": unknown, "profiles": profiles}
 }
 
 func (a *engine) outcomeJSON(o *outcome) map[string]any {
@@ -187,6 +187,9 @@ func (a *engine) outcomeJSON(o *outcome) map[string]any {
 	}
 	if w := o.worn; w != nil {
 		p["worn"] = m{"score": round2(w.score), "dps": round2(w.dps), "threat": round2(w.threat), "taken": round2(w.taken), "health": round2(w.health)}
+	}
+	if o.fight != "" {
+		p["fight"] = o.fight
 	}
 	if len(o.scenes) > 0 {
 		scenes := m{}

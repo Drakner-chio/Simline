@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"os"
 	pb "simline/proto"
 
 	"encoding/json"
@@ -177,5 +179,45 @@ func TestSceneTurnsTheRaidIntoADungeon(t *testing.T) {
 				t.Error(p.Key, "lost its lists")
 			}
 		}
+	}
+}
+
+// The addon shows every spec with a tick before anything was simmed, so it needs the same list.
+func TestAddonKnowsTheSpecs(t *testing.T) {
+	lua, err := os.ReadFile("../addon/Simline/Specs.lua")
+	if err != nil {
+		t.Skip("no addon here")
+	}
+	profiles, _, err := loadProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range profiles {
+		if !strings.Contains(string(lua), fmt.Sprintf("key = %q, name = %q", p.Key, p.Name)) {
+			t.Error("Specs.lua lacks", p.Key, p.Name)
+		}
+	}
+	if n := strings.Count(string(lua), "key ="); n != len(profiles) {
+		t.Error("Specs.lua has", n, "specs, the program", len(profiles))
+	}
+}
+
+func TestTicks(t *testing.T) {
+	const s = "SIMLINE1;key=A-B;name=A;class=MAGE;race=Orc;level=60;prof=;n=5;want=fire,arcane;fights=pack;bank=1;items=1:0:0:b"
+	c := parseExport(s)
+	if c.ticked() != "fire,arcane|pack" || c.wantsFight("raid") || !c.wantsFight("pack") {
+		t.Error(c.ticked())
+	}
+	if a := parseExport(c.anonymous()); a.ticked() != c.ticked() || a.signature != c.signature {
+		t.Error("ticks get lost on the way:", c.anonymous())
+	}
+	if parseExport(strings.Replace(s, "n=5", "n=6", 1)).signature != c.signature {
+		t.Error("another click is no other job")
+	}
+	if parseExport(strings.Replace(s, "fights=pack", "fights=raid", 1)).signature == c.signature {
+		t.Error("another fight is another job")
+	}
+	if old := parseExport("SIMLINE1;key=A-B;class=MAGE;items="); old.ticked() != "" || !old.wantsFight("raid") {
+		t.Error("an export without ticks means everything")
 	}
 }

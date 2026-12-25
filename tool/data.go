@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,8 +55,9 @@ type character struct {
 	active                 string
 	items                  []ownedItem
 	bankSeen               bool
-	owned                  string // what is owned, wherever it is, as the addon writes it too
-	signature              string // everything that changes the result
+	specs, fights          []string // what the player ticked; empty: everything
+	owned                  string   // what is owned, wherever it is, as the addon writes it too
+	signature              string   // everything that changes the result
 }
 
 var exportRe = regexp.MustCompile(`"(SIMLINE1;[^"]*)"`)
@@ -78,7 +80,7 @@ func parseExport(s string) *character {
 		if !ok {
 			continue
 		}
-		if k != "t" && k != "active" && k != "items" && k != "bank" && k != "key" && k != "name" {
+		if k != "t" && k != "active" && k != "items" && k != "bank" && k != "key" && k != "name" && k != "n" {
 			sig = append(sig, part)
 		}
 		switch {
@@ -94,6 +96,10 @@ func parseExport(s string) *character {
 			c.active = v
 		case k == "level":
 			c.level, _ = strconv.Atoi(v)
+		case k == "want" && v != "":
+			c.specs = strings.Split(v, ",")
+		case k == "fights" && v != "":
+			c.fights = strings.Split(v, ",")
 		case k == "bank":
 			c.bankSeen = v == "1"
 		case k == "prof":
@@ -151,8 +157,20 @@ func (c *character) anonymous() string {
 	if c.bankSeen {
 		bank = 1
 	}
-	return fmt.Sprintf("SIMLINE1;key=x;class=%s;race=%s;level=%d;prof=%s;%s;bank=%d;items=%s", c.class, c.race, c.level,
-		strings.Join(c.professions, ","), strings.Join(talents, ";"), bank, strings.Join(items, ","))
+	return fmt.Sprintf("SIMLINE1;key=x;class=%s;race=%s;level=%d;prof=%s;%s;want=%s;fights=%s;bank=%d;items=%s", c.class, c.race, c.level,
+		strings.Join(c.professions, ","), strings.Join(talents, ";"), strings.Join(c.specs, ","), strings.Join(c.fights, ","), bank, strings.Join(items, ","))
+}
+
+// What was ticked, as the addon writes it: it compares this with its own ticks.
+func (c *character) ticked() string {
+	if len(c.specs) == 0 && len(c.fights) == 0 {
+		return ""
+	}
+	return strings.Join(c.specs, ",") + "|" + strings.Join(c.fights, ",")
+}
+
+func (c *character) wantsFight(key string) bool {
+	return len(c.fights) == 0 || slices.Contains(c.fights, key)
 }
 
 type itemSource struct {

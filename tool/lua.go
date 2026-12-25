@@ -51,7 +51,7 @@ func renderLua(version string, blocks map[string]string) string {
 // One character's results. Holds no name, so a server can write it without knowing whose it is.
 func renderChar(r *charResult) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "{\n      t = %d, total = %d, bank = %t,\n      owned = %s,\n      unknown = {", r.at.Unix(), r.total, r.char.bankSeen, luaString(r.char.owned))
+	fmt.Fprintf(&b, "{\n      t = %d, total = %d, bank = %t,\n      owned = %s,\n      want = %s,\n      unknown = {", r.at.Unix(), r.total, r.char.bankSeen, luaString(r.char.owned), luaString(r.char.ticked()))
 	for _, id := range r.unknown {
 		fmt.Fprintf(&b, " %d,", id)
 	}
@@ -62,6 +62,9 @@ func renderChar(r *charResult) string {
 			if o.err != "" {
 				fmt.Fprintf(&b, " err = %s },\n", luaString(o.err))
 				continue
+			}
+			if o.fight != "" {
+				fmt.Fprintf(&b, " fight = %s,", luaString(o.fight))
 			}
 			luaOutcome(&b, o)
 			if len(o.scenes) > 0 {

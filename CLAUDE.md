@@ -14,4 +14,6 @@
 - Texte: Deutsch steht im Code (`L["…"]`), Englisch in `Locale.lua`. Neue Texte dort nachtragen.
 - `tool/source.go`: Server holt Aufträge von einer Webseite (`/api/simline/worker/next|{id}/progress|{id}/result`). Nichts davon speichern oder mit Namen loggen.
 - Release-Dateien: `Simline.zip`, `SimlineAddon.zip` + `.sha256` (Installer verlassen sich auf diese Namen und auf `## Version` in der TOC).
-- `tool/scenes.go` (0.5.0): Dungeon-Boss und Dungeon-Cleave zu jeder simulierten Skillung (außer „Überleben“), startet vom Raid-Set und braucht rund 60 % mehr Zeit. Ergebnisse unter `scenes.boss|pack` im Profil, das Profil selbst bleibt der Raid-Boss. Stufe, Rüstung und Schaden der Gegner sind eigene Annahmen.
+- `tool/scenes.go` (0.5.0): Dungeon-Boss und Dungeon-Cleave zu jeder simulierten Skillung („Überleben“ nur auf Wunsch), startet vom Raid-Set und braucht rund 60 % mehr Zeit. Ergebnisse unter `scenes.boss|pack` im Profil, das Profil selbst bleibt der Raid-Boss. Stufe, Rüstung und Schaden der Gegner sind eigene Annahmen.
+- Seit 0.6.0 schreibt das Addon `SimlineDB.export` nur noch bei Klick auf „Simulieren“ (`ns.Request`), mit `n` (Klick), `want` (Skillungen), `fights` (raid, boss, pack). Der erste gewählte Kampf ist das Profil selbst (`fight`), weitere stehen in `scenes`. `want` im Ergebnis = `Skillungen|Kämpfe`, daran erkennt das Addon, ob der Klick erledigt ist.
+- `addon/Simline/Specs.lua` muss zu den Profilen in `bundle.json.gz` passen (Test prüft das).

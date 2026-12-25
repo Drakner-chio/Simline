@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var toolVersion = "0.5.0"
+var toolVersion = "0.6.0"
 
 func savedFiles(wow string) []string {
 	m, _ := filepath.Glob(filepath.Join(wow, "WTF", "Account", "*", "SavedVariables", "Simline.lua"))
@@ -108,7 +108,7 @@ func main() {
 	}
 	cfg.save(dir)
 
-	fmt.Println("Bereit. Im Spiel /reload machen, dann rechne ich. Fenster offen lassen.")
+	fmt.Println("Bereit. Im Spiel /simline öffnen und auf „Simulieren“ klicken, dann rechne ich. Fenster offen lassen.")
 	stamps, done := map[string]time.Time{}, map[string]string{}
 	for {
 		for _, f := range savedFiles(cfg.WowPath) {
@@ -128,7 +128,7 @@ func main() {
 				done[c.key] = c.signature
 				fmt.Printf("\n%s\n", c.name)
 				if err := work(c); err != nil {
-					// Asked again at the next /reload.
+					// Asked again at the next click.
 					delete(done, c.key)
 					fmt.Println("Fehler:", err)
 					continue

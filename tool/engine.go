@@ -6,6 +6,7 @@ package main
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -242,6 +243,9 @@ func (a *engine) runCharacter(c *character, opt options, log logger, step func(*
 	if c.level < simLevel {
 		log("Stufe %d: WoWSims rechnet nur mit %d, darum nach Stat-Gewichten geschätzt.", c.level, simLevel)
 	}
+	if len(opt.Profiles) == 0 {
+		opt.Profiles = c.specs
+	}
 	var plans []plan
 	for _, x := range plansFor(a.profiles, c) {
 		// One estimate per tank spec: the weights know no goals.
@@ -251,6 +255,9 @@ func (a *engine) runCharacter(c *character, opt options, log logger, step func(*
 		if opt.wants(x.p.Key) && (x.own || !opt.OwnOnly || len(c.talents) == 0) {
 			plans = append(plans, x)
 		}
+	}
+	if len(plans) == 0 {
+		return nil, errors.New("keine der gewählten Skillungen passt zu diesem Charakter")
 	}
 	r.total = len(plans)
 	step(r)
@@ -337,46 +344,68 @@ func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedIt
 		q.Goal, q.Lists = goalEstimate, nil
 		p = &q
 	}
-	o := &optimizer{sim: sim, db: a.db, char: c, p: p, pool: pool, owned: len(pool), hp: map[string]float64{}, scores: map[[2]int]float64{}, opts: map[int][]int{},
-		fast: fast, log: log}
-	if p.Goal != goalEstimate {
-		req, err := a.request(c, x)
-		if err != nil {
+	// One fight, starting from a set that is good already, if there is one.
+	fight := func(p *profile, base *pb.RaidSimRequest, from *set) (*outcome, error) {
+		o := &optimizer{sim: sim, db: a.db, char: c, p: p, pool: append([]ownedItem(nil), pool...), owned: len(pool), hp: map[string]float64{},
+			scores: map[[2]int]float64{}, opts: map[int][]int{}, fast: fast, log: log, base: base, from: from}
+		if err := o.fillDatabase(); err != nil {
 			return nil, err
 		}
-		o.base = req
+		out, err := o.run()
+		if err == nil {
+			out.ownTalents, out.talents, out.estimated = x.own, x.talents, p.Goal == goalEstimate
+		}
+		return out, err
 	}
-	if err := o.fillDatabase(); err != nil {
-		return nil, err
+	if p.Goal == goalEstimate { // knows no fights
+		return fight(p, nil, nil)
 	}
-	res, err := o.run()
+	raid, err := a.request(c, x)
 	if err != nil {
 		return nil, err
 	}
-	res.ownTalents, res.talents, res.estimated = x.own, x.talents, p.Goal == goalEstimate
-	// One fight in a dungeon is enough of a test for a tank who only wants to survive.
-	if res.estimated || p.Goal == goalSurvival {
-		return res, nil
-	}
-	res.scenes = map[string]*outcome{}
-	for _, s := range dungeon {
-		log("  %s", s.Key)
-		d := &optimizer{sim: sim, db: a.db, char: c, p: s.profile(p), pool: append([]ownedItem(nil), pool...), owned: len(pool), hp: map[string]float64{}, scores: map[[2]int]float64{},
-			opts: map[int][]int{}, fast: fast, log: log, from: &res.best, base: s.apply(o.base, c.class)}
-		if err := d.fillDatabase(); err != nil {
+	// The first fight wanted is the result itself, the others hang on it.
+	var res *outcome
+	if c.wantsFight("raid") {
+		if res, err = fight(p, raid, nil); err != nil {
 			return nil, err
 		}
-		out, err := d.run()
+		res.fight = "raid"
+	}
+	for _, s := range dungeon {
+		// Unless asked for: one fight is enough for a tank who only wants to survive.
+		if !c.wantsFight(s.Key) || (len(c.fights) == 0 && p.Goal == goalSurvival) {
+			continue
+		}
+		log("  %s", s.Key)
+		var from *set
+		if res != nil {
+			from = &res.best
+		}
+		out, err := fight(s.profile(p), s.apply(raid, c.class), from)
 		if err != nil {
 			return nil, err
 		}
+		if res == nil {
+			res, out.fight = out, s.Key
+			continue
+		}
 		// Four targets and less damage than on one: this rotation knows no area damage, so the set would mean nothing.
-		if b := res.scenes["boss"]; s.targets > 1 && b != nil && p.Goal == goalDPS && out.abs.dps <= b.abs.dps {
+		b := res.scenes["boss"]
+		if res.fight == "boss" {
+			b = res
+		}
+		if s.targets > 1 && b != nil && p.Goal == goalDPS && out.abs.dps <= b.abs.dps {
 			log("  %s: die Rotation kennt keinen Flächenschaden", s.Key)
 			continue
 		}
-		out.ownTalents, out.talents = x.own, x.talents
+		if res.scenes == nil {
+			res.scenes = map[string]*outcome{}
+		}
 		res.scenes[s.Key] = out
+	}
+	if res == nil {
+		return nil, errors.New("kein Kampf gewählt")
 	}
 	return res, nil
 }

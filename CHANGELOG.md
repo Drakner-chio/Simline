@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- New: nothing is simmed by itself any more. Tick specs and fights on the left of the window and click "Sim now"; that reloads the interface and hands the job on. A relog or a plain /reload no longer starts a sim.
+- The ticks are remembered per character. Only what is ticked is worked out, so a single spec is done much faster.
+- The window lists every spec of your class, also those not simmed yet.
+- The server and Simline.exe honour the ticks. Update the server before the addon.
+
 ## 0.5.0
 
 - New: every simmed spec also gets its best sets for dungeons: a boss (one target, about 60 seconds) and packs (four targets, about 30 seconds). Three buttons in the window switch between raid boss, dungeon boss and dungeon cleave.

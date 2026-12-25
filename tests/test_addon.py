@@ -14,6 +14,7 @@ texts = {}
 local impl = {
   SetScript = function(s, k, f) s.scripts[k] = f end, Show = function(s) s.shown = true end, Hide = function(s) s.shown = false end,
   SetShown = function(s, v) s.shown = v and true or false end, IsShown = function(s) return s.shown end,
+  SetChecked = function(s, v) s.checked = v end, GetChecked = function(s) return s.checked end,
   SetText = function(s, t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)); s.text = t end,
   CreateTexture = widget, CreateFontString = function() local w = widget(); texts[#texts+1] = w; return w end,
 }
@@ -66,7 +67,7 @@ for i in exp:
     elif where == 'b': n += 1; g.bags[n] = key
     else: m += 1; g.bankbag[m] = key
 lua.execute(open(results).read())
-for f in ('Locale', 'Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
+for f in ('Locale', 'Specs', 'Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
 ev = next(f for f in g.frames.values() if f.scripts['OnEvent'])
 fire = ev.scripts['OnEvent']
 def flush():
@@ -76,7 +77,11 @@ stale = lua.eval('SimlineResults')
 lua.execute('SimlineResults = { format = 1, chars = {} }')   # what a leftover SimlineData folder does
 fire(ev, 'ADDON_LOADED', 'Simline'); fire(ev, 'PLAYER_ENTERING_WORLD'); flush()
 fire(ev, 'BANKFRAME_OPENED'); flush(); fire(ev, 'BANKFRAME_CLOSED')
+assert g.SimlineDB.export['Testo Sterone-Forever'] is None, 'nothing is handed on without a click'
+ns.Request(); assert g.reloads == 1; g.reloads = 0
 out = g.SimlineDB.export['Testo Sterone-Forever']
+assert ';want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;items=' in out, out[:300]
+assert ns.IsPending()
 print(out[:260])
 assert 'tal.3=03--05' in out, out
 assert sorted(out.split('items=')[1].split(',')) == sorted(exp), 'export differs from the bags'
@@ -100,6 +105,8 @@ fire(ev, 'BAG_UPDATE_DELAYED'); flush()
 g.combat = True; ns.Equip(p.set, None); g.combat = False
 g.SlashCmdList.SIMLINE('ignore |Hitem:280904::|h'); print('\n'.join(g.said.values()))
 assert ns.IsStale(), 'ignored item should ask for a new sim'
+assert '280904:' in g.SimlineDB.export['Testo Sterone-Forever'], 'waits for the click'
+ns.Request()
 assert '280904:' not in g.SimlineDB.export['Testo Sterone-Forever']
 
 # The companion app: sets as lists, a hint when results should be there, and English texts
@@ -107,7 +114,7 @@ def fresh(locale, res):
     n = lua.table()
     g.locale, g.said, g.timers, g.frames = locale, lua.table(), lua.table(), lua.table()
     lua.execute(res)
-    for f in ('Locale', 'Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, n)
+    for f in ('Locale', 'Specs', 'Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, n)
     e = next(f for f in g.frames.values() if f.scripts['OnEvent'])
     e.scripts['OnEvent'](e, 'ADDON_LOADED', 'Simline')
     return n, lambda *a: e.scripts['OnEvent'](e, *a)
@@ -116,6 +123,10 @@ def n_texts(): return list(g.texts.values())
 offers = lua.table()
 n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} }''')
 n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
+for k in ('prot_survival', 'prot_threat', 'fury', 'fury2h', 'arms', 'raid', 'boss', 'pack'): n.Tick(k, False)
+rel = g.reloads; n.Request(); assert g.reloads == rel, 'no fight ticked'
+n.Tick('pack', True); n.Request(); assert g.reloads == rel + 1
+assert ';want=prot_balanced;fights=pack;items=' in g.SimlineDB.export['Testo Sterone-Forever']
 ev2('PLAYER_ENTERING_WORLD'); flush()
 assert list(offers.values()) == ['Your sim should be done.'], list(offers.values())
 ev2('PLAYER_ENTERING_WORLD'); flush()
@@ -125,15 +136,16 @@ ev2('PLAYER_ENTERING_WORLD'); flush()
 n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} }''')
 n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
 ev2('PLAYER_ENTERING_WORLD'); flush()
-assert len(offers) == 2, 'twice per state of the gear'
+assert len(offers) == 3
+ev2('PLAYER_ENTERING_WORLD'); flush(); assert len(offers) == 3, 'one hint per reload'
 owned = n.OwnedKey(g.SimlineDB.export['Testo Sterone-Forever'])
 wid, went, wsuf = g.worn[1].split(':')
-n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", owned = "%s", unknown = { 7, 8 }, profiles = {'
-  '{ key = "prot_balanced", name = "Schutz", own = true, est = false, dps = 0, threat = 900, taken = 100, health = 8000, set = { { slot = 1, id = %s, e = %s, s = %s } }, alts = {}, '
+n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", want = "prot_balanced|pack", owned = "%s", unknown = { 7, 8 }, profiles = {'
+  '{ key = "prot_balanced", name = "Schutz", fight = "boss", own = true, est = false, dps = 0, threat = 900, taken = 100, health = 8000, set = { { slot = 1, id = %s, e = %s, s = %s } }, alts = {}, '
   'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } }, '
   'scenes = { pack = { own = true, est = false, dps = 0, threat = 1234, taken = 50, health = 8000, set = { { slot = 1, id = 77, e = 0, s = 0 } }, alts = {}, upgrades = {}, lists = {} } } } } } } }' % (owned, wid, went, wsuf))
 ev2('PLAYER_ENTERING_WORLD')
-assert not n.IsStale()
+assert not n.IsStale() and not n.IsPending()
 g.SimlineDB.pick = None; g.SlashCmdList.SIMLINE('')
 r = n.Results(); r = r[0] if isinstance(r, tuple) else r
 p = r.profiles[1]
@@ -145,10 +157,13 @@ text = str(list(g.said.values()))
 assert 'New results: 1 of 1' in text, text
 g.SimlineDB.scene = 'pack'; n.Refresh()
 assert any('1234 threat/s' in str(f.text) for f in n_texts()), 'dungeon cleave'
-g.SimlineDB.scene = 'boss'; n.Refresh()
-assert any('this is the raid boss' in str(f.text) for f in n_texts()) and any('900 threat/s' in str(f.text) for f in n_texts())
+g.SimlineDB.scene = 'raid'; n.Refresh()
+assert any('900 threat/s' in str(f.text) for f in n_texts())
 g.SimlineDB.scene = None
-n.Offer('x'); assert g.reloads == 0
+g.SimlineDB.pick = 'arms'; n.Refresh()
+assert any('Not simmed yet' in str(f.text) for f in n_texts())
+n.Tick('arms', True); assert n.IsTicked('arms') and not n.IsTicked('fury')
+n.Offer('x')
 g.SlashCmdList.SIMLINE('share off'); assert g.SimlineDB.chars['Testo Sterone-Forever'].share is False
 g.SlashCmdList.SIMLINE('share on'); assert g.SimlineDB.chars['Testo Sterone-Forever'].share is True
 print('OK')

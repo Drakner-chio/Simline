@@ -1,4 +1,4 @@
--- Simline: writes down what the character owns, for Simline.exe, which reads the saved file after a /reload.
+-- Simline: writes down what the character owns, when asked to sim. A program on the PC reads the saved file after a /reload.
 
 local _, ns = ...
 _G.Simline = ns
@@ -93,7 +93,33 @@ local function Race()
     return file == "Scourge" and "Undead" or file or ""
 end
 
-function ns.Export()
+-- The specs of this class that make sense at this level: below 60 there are only estimates, and those know no goals.
+function ns.Specs()
+    local out = {}
+    for _, p in ipairs(ns.SPECS[select(2, UnitClass("player"))] or {}) do
+        if not p.goal or UnitLevel("player") >= 60 then out[#out + 1] = p end
+    end
+    return out
+end
+
+-- What to sim is remembered per character; at first everything is ticked.
+function ns.IsTicked(key) return (ns.Char().off or {})[key] ~= true end
+function ns.Tick(key, on)
+    local char = ns.Char()
+    char.off = char.off or {}
+    char.off[key] = not on or nil
+end
+
+function ns.Ticked()
+    local specs, fights = {}, {}
+    for _, p in ipairs(ns.Specs()) do if ns.IsTicked(p.key) then specs[#specs + 1] = p.key end end
+    for _, k in ipairs({ "raid", "boss", "pack" }) do if ns.IsTicked(k) then fights[#fights + 1] = k end end
+    return specs, fights
+end
+
+-- What the character is and has right now, as text. Only ns.Request hands it on.
+local now
+function ns.Snapshot()
     local char, key = ns.Char()
     local _, name = ns.CharKey()
     local items = {}
@@ -133,14 +159,35 @@ function ns.Export()
     out[#out + 1] = "bank=" .. (char.bank and 1 or 0)
     out[#out + 1] = "t=" .. time()
     out[#out + 1] = "items=" .. table.concat(items, ",")
-    SimlineDB.export[key] = table.concat(out, ";")
-    return items
+    now = table.concat(out, ";")
+    return now
+end
+
+-- Writes the job down for the program on the PC, which sees it as soon as the interface was reloaded.
+function ns.Request()
+    local char, key = ns.Char()
+    local specs, fights = ns.Ticked()
+    if #specs == 0 or #fights == 0 then return ns.Print(L["Setz erst ein Häkchen bei einer Skillung und einem Kampf."]) end
+    if char.share == false and ns.HasApp() then return ns.Print(L["Dieser Charakter ist vom Hochladen ausgenommen: /simline share on"]) end
+    local text = ns.Snapshot()
+    if not text then return end
+    local want, fight = table.concat(specs, ","), table.concat(fights, ",")
+    -- n makes every click a new text, so a sim that failed is tried again.
+    SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;want=%s;fights=%s;items="):format(time(), want, fight) end, 1)
+    char.asked, char.reminders = { owned = ns.OwnedKey(text), want = want .. "|" .. fight, count = #specs * #fights }, 0
+    ReloadUI()
+end
+
+-- Whether the last click has no result yet
+function ns.IsPending()
+    local asked, r = ns.Char().asked, ns.Results()
+    if not asked then return false end
+    return not (r and r.owned == asked.owned and r.want == asked.want and #r.profiles >= (r.total or 0))
 end
 
 -- Whether something was gained, lost or enchanted since the last sim
 function ns.IsStale()
     local r = ns.Results()
-    local now = SimlineDB.export[(ns.CharKey())]
     return r and r.owned and now and ns.OwnedKey(now) ~= r.owned or false
 end
 
@@ -183,18 +230,13 @@ end
 -- Whether the companion app brings the results: then a second /reload is all there is to do.
 function ns.HasApp() return type(results) == "table" and results.app == true end
 
--- When the results should be there: more gear takes longer. Twice at most per state of the gear.
+-- When the results should be there: more gear, specs and fights take longer.
 local function RemindLater()
-    local char, key = ns.Char()
-    if not ns.HasApp() or char.share == false then return end
-    local r, now = ns.Results(), SimlineDB.export[key]
-    local owned = now and ns.OwnedKey(now)
-    if not owned or (r and r.owned == owned) then return end
-    if char.reminded ~= owned then char.reminded, char.reminders = owned, 0 end
-    if char.reminders >= 2 then return end
-    local _, count = owned:gsub(",", "")
-    C_Timer.After(45 + count, function()
-        char.reminders = char.reminders + 1
+    local char = ns.Char()
+    if not ns.HasApp() or not ns.IsPending() or (char.reminders or 0) >= 3 then return end
+    local _, items = char.asked.owned:gsub(",", "")
+    C_Timer.After(30 + (items + 40) * char.asked.count / 8, function()
+        char.reminders = (char.reminders or 0) + 1
         ns.Offer(L["Deine Simulation sollte fertig sein."])
     end)
 end
@@ -205,7 +247,7 @@ local function Later()
     pending = true
     C_Timer.After(1, function()
         pending = false
-        ns.Export()
+        ns.Snapshot()
         if ns.Refresh then ns.Refresh() end
     end)
 end
@@ -220,7 +262,7 @@ f:SetScript("OnEvent", function(_, event, arg)
         SimlineDB.export = SimlineDB.export or {}
         SimlineDB.chars = SimlineDB.chars or {}
         for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
-            "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT" }) do
+            "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_REGEN_ENABLED" }) do
             pcall(f.RegisterEvent, f, e)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -231,20 +273,12 @@ f:SetScript("OnEvent", function(_, event, arg)
             ns.Print((L["Neue Ergebnisse: %d von %d Sets fertig. |cffffffff/simline|r öffnet sie."]):format(#r.profiles, r.total))
         end
         Later()
-        -- What was saved at the last /reload is on its way to the sim now.
         if not started then
             started = true
             RemindLater()
         end
-    elseif event == "PLAYER_LOGOUT" then
-        pcall(ns.Export)
     elseif event == "BANKFRAME_CLOSED" then
         bankOpen = false
-        local char = ns.Char()
-        if ns.HasApp() and char.share ~= false and char.bank and not char.bankTold then
-            char.bankTold = true
-            ns.Offer(L["Bank erfasst. Neu laden, dann wird simuliert."])
-        end
     else
         if event == "BANKFRAME_OPENED" then bankOpen = true end
         Later()
@@ -260,7 +294,8 @@ SlashCmdList.SIMLINE = function(msg)
     if cmd == "ignore" and id then
         char.ignore[id] = not char.ignore[id] or nil
         ns.Print(rest .. (char.ignore[id] and L[" wird nicht mehr mitgerechnet."] or L[" zählt wieder mit."]))
-        ns.Export()
+        ns.Snapshot()
+        ns.Refresh()
     elseif cmd == "share" and (rest == "on" or rest == "off") then
         char.share = rest == "on"
         ns.Print(char.share and L["Dieser Charakter wird wieder hochgeladen."] or L["Dieser Charakter wird nicht mehr hochgeladen, ab dem nächsten /reload."])

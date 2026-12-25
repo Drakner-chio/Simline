@@ -91,6 +91,14 @@ local function Row(parent, width)
     return r
 end
 
+local function Check(parent, key)
+    local b = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    b:SetSize(24, 24)
+    b:SetScript("OnClick", function(self) ns.Tick(self.key, self:GetChecked() and true or false); ns.Refresh() end)
+    b.key = key
+    return b
+end
+
 local function Signed(v, unit) return ("%s%.1f%s"):format(v >= 0 and "+" or "−", math.abs(v), unit or " %") end
 
 local function Build()
@@ -136,6 +144,21 @@ local function Build()
     win.left:SetWidth(185)
     Fill(win.left, C.card)
     win.tabs = {}
+    win.go = Button(win.left, L["Simulieren"], 169, 30, function() ns.Request() end)
+    win.go:SetPoint("BOTTOMLEFT", 8, 12)
+    win.go:SetOn(true)
+    win.fights = {}
+    for i, s in ipairs(SCENES) do
+        local b = Check(win.left, s.key)
+        b:SetPoint("BOTTOMLEFT", 6, 48 + (3 - i) * 24)
+        local label = Text(win.left, 13)
+        label:SetPoint("LEFT", b, "RIGHT", 4, 0)
+        label:SetText(L[s.name])
+        win.fights[i] = b
+    end
+    win.goTitle = Text(win.left, 12, C.muted)
+    win.goTitle:SetPoint("BOTTOMLEFT", 10, 126)
+    win.goTitle:SetText(L["Diese Kämpfe simulieren:"])
 
     win.summary = Text(body, 14)
     win.summary:SetPoint("TOPLEFT", 200, -42)
@@ -199,57 +222,69 @@ function ns.Refresh()
     local r, sim = ns.Results()
     win.title:SetText("|cff4fc3f7Simline|r" .. (r and (L["  |cff9499aaSim vom %s, WoWSims %s|r"]):format(date("%d.%m. %H:%M", r.t), sim or "") or ""))
     Clear()
-    if not r or not r.profiles[1] then
-        win.summary:SetText(L["Noch keine Ergebnisse"])
-        win.note:SetText(ns.HasApp() and L["Bank einmal öffnen, neu laden, etwa eine Minute warten, nochmal neu laden."]
-            or L["Bank einmal öffnen, Simline.exe starten, /reload. Wenn es fertig piept, nochmal /reload."])
-        win.reload:Show()
-        return
+    -- Every spec of the class with its tick, simmed or not
+    local byKey, specs, pick = {}, ns.Specs(), SimlineDB.pick
+    for _, p in ipairs(r and r.profiles or {}) do byKey[p.key] = p end
+    local known, first
+    for _, s in ipairs(specs) do
+        known = known or s.key == pick
+        first = first or (byKey[s.key] and s.key)
     end
-    local pick = SimlineDB.pick
-    current = nil
-    for i, p in ipairs(r.profiles) do
+    if not known then pick = first or (specs[1] and specs[1].key) end
+    for i, s in ipairs(specs) do
         local tab = win.tabs[i]
         if not tab then
-            tab = Button(win.left, "", 169, 28, function(self) SimlineDB.pick = self.key; ns.Refresh() end)
-            tab:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 32)
+            tab = Button(win.left, "", 143, 28, function(self) SimlineDB.pick = self.key; ns.Refresh() end)
+            tab:SetPoint("TOPLEFT", 34, -8 - (i - 1) * 32)
+            tab.check = Check(win.left)
+            tab.check:SetPoint("RIGHT", tab, "LEFT", -3, 0)
             win.tabs[i] = tab
         end
-        tab.key = p.key
-        tab.label:SetText(p.name)
+        tab.key, tab.check.key = s.key, s.key
+        tab.label:SetText(ns.SpecName(s))
+        tab:SetOn(s.key == pick)
+        if s.key ~= pick and not byKey[s.key] then tab.label:SetTextColor(unpack(C.muted)) end
+        tab.check:SetChecked(ns.IsTicked(s.key))
         tab:Show()
-        if p.key == pick or not current then current = p end
+        tab.check:Show()
     end
-    for i, tab in ipairs(win.tabs) do
-        if i > #r.profiles then tab:Hide() end
-        tab:SetOn(tab.key == current.key)
-    end
+    for i = #specs + 1, #win.tabs do win.tabs[i]:Hide(); win.tabs[i].check:Hide() end
+    for _, b in ipairs(win.fights) do b:SetChecked(ns.IsTicked(b.key)) end
+    current = byKey[pick]
 
-    local notes = {}
-    if ns.IsStale() then notes[#notes + 1] = L["Deine Ausrüstung hat sich geändert: /reload für eine neue Simulation."] end
-    if #r.profiles < r.total then notes[#notes + 1] = (L["Simline rechnet noch (%d von %d)."]):format(#r.profiles, r.total) end
-    if not r.bank then notes[#notes + 1] = L["Bank noch nicht erfasst: einmal öffnen, dann /reload."] end
-    if r.unknown and #r.unknown > 0 then
+    local notes, waiting = {}, ns.IsPending()
+    if waiting then
+        notes[#notes + 1] = ns.HasApp() and L["Wird simuliert. Danach einmal neu laden."] or L["Wird simuliert, wenn Simline.exe läuft. Wenn es fertig piept, neu laden."]
+    elseif ns.IsStale() then
+        notes[#notes + 1] = L["Deine Ausrüstung hat sich seit der Sim geändert."]
+    end
+    if not ns.Char().bank then notes[#notes + 1] = L["Bank noch nicht erfasst: einmal öffnen."] end
+    if r and r.unknown and #r.unknown > 0 then
         local names = {}
         for i = 1, math.min(#r.unknown, 3) do names[i] = C_Item.GetItemInfo(r.unknown[i]) or ("#" .. r.unknown[i]) end
         notes[#notes + 1] = L["Kennt WoWSims nicht: %s"]:format(table.concat(names, ", ") .. (#r.unknown > 3 and " …" or ""))
     end
     win.note:SetText(table.concat(notes, "\n"))
-    win.reload:SetShown(ns.IsStale())
+    win.reload:SetShown(waiting)
 
-    local scene, some = SimlineDB.scene or "raid", false
-    for _, x in ipairs(r.profiles) do some = some or x.scenes ~= nil end
+    if not current then
+        win.summary:SetText(L["Noch nicht simuliert"])
+        win.detail:SetText(L["Links Häkchen setzen und auf „Simulieren“ klicken. Das lädt das Interface neu."])
+        return
+    end
+
+    -- The first fight that was simmed is the profile itself, the others are its scenes.
+    local own, scene = current.fight or "raid", SimlineDB.scene or "raid"
+    local fights = { [own] = current }
+    for k, d in pairs(current.scenes or {}) do fights[k] = d end
+    if not fights[scene] then scene = own end
     for _, b in ipairs(win.scenes) do
-        b:SetShown(some)
+        b:SetShown(fights[b.key] ~= nil and not current.est and not current.err)
         b:SetOn(b.key == scene)
     end
-    local d = scene ~= "raid" and current.scenes and current.scenes[scene]
-    if d then
-        d.key, d.name, d.scene = current.key, current.name, scene
-        current = d
-    elseif some and scene ~= "raid" and not current.err then
-        win.note:SetText(L["Dafür gibt es bei dieser Skillung keine Sim, hier steht der Raid-Boss."] .. "\n" .. table.concat(notes, "\n"))
-    end
+    local d = fights[scene]
+    d.key, d.name, d.scene = current.key, current.name, scene
+    current = d
 
     local p = current
     if p.err then
@@ -342,7 +377,7 @@ end
 function ns.Toggle()
     if not win then Build() end
     win:SetShown(not win:IsShown())
-    if win:IsShown() then ns.Export(); ns.Refresh() end
+    if win:IsShown() then ns.Snapshot(); ns.Refresh() end
 end
 
 -- Item tooltips say which of the best sets an item belongs to.
