@@ -8,12 +8,13 @@
 ## AddonCompartmentFuncOnEnter: Simline_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: Simline_OnCompartmentLeave
 ## Author: Drakner-chio
-## Version: 0.6.1
+## Version: 0.7.0
 ## SavedVariables: SimlineDB
 
 Results.lua
 Locale.lua
 Specs.lua
+Buffs.lua
 Talents.lua
 Core.lua
 Equip.lua

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"google.golang.org/protobuf/proto"
 	"os"
 	pb "simline/proto"
 
@@ -167,7 +168,7 @@ func TestSceneTurnsTheRaidIntoADungeon(t *testing.T) {
 			t.Fatal(p.Key, err)
 		}
 		for _, s := range dungeon {
-			r := s.apply(raid, p.Cls)
+			r := s.apply(raid, p.Cls, nil)
 			pl := r.Raid.Parties[0].Players[0]
 			if len(r.Encounter.Targets) != s.targets || r.Encounter.Duration != s.duration || pl.Consumables.GetFlaskId() != 0 || len(pl.Consumables.GetPotions()) != 0 {
 				t.Error(p.Key, s.Key, "is still a raid")
@@ -219,5 +220,63 @@ func TestTicks(t *testing.T) {
 	}
 	if old := parseExport("SIMLINE1;key=A-B;class=MAGE;items="); old.ticked() != "" || !old.wantsFight("raid") {
 		t.Error("an export without ticks means everything")
+	}
+}
+
+func TestBuffTicks(t *testing.T) {
+	profiles, requests, err := loadProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all []string
+	for _, b := range buffs {
+		all = append(all, b.key)
+	}
+	for _, p := range profiles {
+		if p.Goal == goalEstimate {
+			continue
+		}
+		raid := &pb.RaidSimRequest{}
+		if err := lenient.Unmarshal(requests[p.Request], raid); err != nil {
+			t.Fatal(err)
+		}
+		poison := raid.Raid.Parties[0].Players[0].Consumables.GetMhWeaponImbueId()
+		boss := dungeon[0].apply(raid, p.Cls, []string{"wf", "sunder", "might", "flask"})
+		pack := dungeon[1].apply(raid, p.Cls, []string{"wf", "sunder", "might", "flask"})
+		none := dungeon[0].apply(raid, p.Cls, []string{"none"})
+		pl := boss.Raid.Parties[0].Players[0]
+		if !boss.Raid.Buffs.WindfuryTotem || boss.Raid.Buffs.PowerWordFortitude || !boss.Raid.Debuffs.SunderArmor || pl.Buffs.GreaterBlessingOfMight == 0 || pl.Buffs.GreaterBlessingOfKings {
+			t.Error(p.Key, "ticks for the boss are not what is simmed")
+		}
+		if pack.Raid.Debuffs.SunderArmor || !pack.Raid.Buffs.WindfuryTotem {
+			t.Error(p.Key, "one enemy's debuff is on the pack")
+		}
+		if c := pl.Consumables; c.FoodId != 0 || len(c.Potions) != 0 || c.MhWeaponImbueId != poison || c.FlaskId != raid.Raid.Parties[0].Players[0].Consumables.GetFlaskId() {
+			t.Error(p.Key, "consumables", c)
+		}
+		if none.Raid.Buffs.PowerWordFortitude || none.Raid.Debuffs.SunderArmor {
+			t.Error(p.Key, "none is not none")
+		}
+		full := proto.Clone(raid).(*pb.RaidSimRequest)
+		applyBuffs(full, all, false)
+		if !proto.Equal(full.Raid.Parties[0].Players[0].Consumables, raid.Raid.Parties[0].Players[0].Consumables) {
+			t.Error(p.Key, "ticking everything changed the consumables")
+		}
+	}
+	lua, err := os.ReadFile("../addon/Simline/Buffs.lua")
+	if err != nil {
+		t.Skip("no addon here")
+	}
+	for _, k := range all {
+		if !strings.Contains(string(lua), fmt.Sprintf("key = %q", k)) {
+			t.Error("Buffs.lua lacks", k)
+		}
+	}
+	if n := strings.Count(string(lua), "key = "); n != len(all) {
+		t.Error("Buffs.lua has", n, "buffs, the program", len(all))
+	}
+	c := parseExport("SIMLINE1;key=A-B;class=MAGE;race=Orc;level=60;prof=;want=fire;fights=boss;db=fort,ai;items=1:0:0:b")
+	if a := parseExport(c.anonymous()); c.ticked() != "fire|boss||fort,ai" || a.ticked() != c.ticked() || a.signature != c.signature || a.raidBuffs != nil {
+		t.Error("buffs get lost on the way:", c.ticked(), c.anonymous())
 	}
 }

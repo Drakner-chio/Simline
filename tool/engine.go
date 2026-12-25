@@ -16,6 +16,8 @@ import (
 	"time"
 
 	pb "simline/proto"
+
+	"google.golang.org/protobuf/proto"
 )
 
 //go:embed embed
@@ -364,9 +366,13 @@ func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedIt
 	if err != nil {
 		return nil, err
 	}
+	preset := proto.Clone(raid).(*pb.RaidSimRequest)
 	// The first fight wanted is the result itself, the others hang on it.
 	var res *outcome
 	if c.wantsFight("raid") {
+		if c.raidBuffs != nil {
+			applyBuffs(raid, c.raidBuffs, false)
+		}
 		if res, err = fight(p, raid, nil); err != nil {
 			return nil, err
 		}
@@ -382,7 +388,7 @@ func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedIt
 		if res != nil {
 			from = &res.best
 		}
-		out, err := fight(s.profile(p), s.apply(raid, c.class), from)
+		out, err := fight(s.profile(p), s.apply(preset, c.class, c.groupBuffs), from)
 		if err != nil {
 			return nil, err
 		}

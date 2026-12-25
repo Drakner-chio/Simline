@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- New: "Buffs & group" in the window. Tick the classes and buffs you play with, once for dungeons and once for raids, or take them from the group you are in. Food, weapon oils, flasks, elixirs and potions can be ticked, too. Remembered per character.
+- The dungeon sims keep rogue poisons and warlock stones now; they were missing.
+- Update the server before the addon.
+
 ## 0.6.1
 
 - New: a minimap button that opens the window, and an entry in the minimap's addon menu. `/simline minimap` hides or shows the button.

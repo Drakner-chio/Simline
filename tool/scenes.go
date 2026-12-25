@@ -40,8 +40,8 @@ func (s *scene) profile(p *profile) *profile {
 	return &q
 }
 
-// Turns the raid boss into the scene: other targets, nobody else's buffs but Fortitude, no flask, elixirs or potions.
-func (s *scene) apply(raid *pb.RaidSimRequest, class string) *pb.RaidSimRequest {
+// Turns the raid boss into the scene: other targets, and only the buffs the player ticked for dungeons.
+func (s *scene) apply(raid *pb.RaidSimRequest, class string, ticked []string) *pb.RaidSimRequest {
 	r := proto.Clone(raid).(*pb.RaidSimRequest)
 	e := r.Encounter
 	e.Duration, e.DurationVariation = s.duration, s.variation
@@ -52,27 +52,9 @@ func (s *scene) apply(raid *pb.RaidSimRequest, class string) *pb.RaidSimRequest 
 	for len(e.Targets) < s.targets {
 		e.Targets = append(e.Targets, proto.Clone(t).(*pb.Target))
 	}
-	pl := r.Raid.Parties[0].Players[0]
-	old, party, own := r.Raid.Buffs, r.Raid.Parties[0].Buffs, pl.Buffs
-	buffs := &pb.RaidBuffs{PowerWordFortitude: true}
-	debuffs := &pb.Debuffs{SunderArmor: s.targets == 1 && class != "WARRIOR"}
-	r.Raid.Parties[0].Buffs, pl.Buffs = &pb.PartyBuffs{}, &pb.IndividualBuffs{}
-	switch class {
-	case "PALADIN":
-		pl.Buffs = own
-	case "SHAMAN":
-		buffs.StrengthOfEarthTotem, buffs.GraceOfAirTotem, buffs.WindfuryTotem = old.GetStrengthOfEarthTotem(), old.GetGraceOfAirTotem(), old.GetWindfuryTotem()
-		r.Raid.Parties[0].Buffs = party
-	case "DRUID":
-		buffs.MarkOfTheWild, buffs.LeaderOfThePack, debuffs.FaerieFire = true, old.GetLeaderOfThePack(), true
-	case "MAGE":
-		buffs.ArcaneIntellect = true
-	case "PRIEST":
-		buffs.PrayerOfSpirit = old.GetPrayerOfSpirit()
+	if ticked == nil {
+		ticked = usualBuffs(class)
 	}
-	r.Raid.Buffs, r.Raid.Debuffs = buffs, debuffs
-	if c := pl.Consumables; c != nil {
-		pl.Consumables = &pb.ConsumesSpec{FoodId: c.FoodId, MhImbueId: c.MhImbueId, OhImbueId: c.OhImbueId}
-	}
+	applyBuffs(r, ticked, true)
 	return r
 }

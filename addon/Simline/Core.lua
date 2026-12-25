@@ -176,9 +176,10 @@ function ns.Request(confirmed)
     local text = ns.Snapshot()
     if not text then return end
     local want, fight = table.concat(specs, ","), table.concat(fights, ",")
+    local rb, db = ns.BuffList("raid"), ns.BuffList("group")
     -- n makes every click a new text, so a sim that failed is tried again.
-    SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;want=%s;fights=%s;items="):format(time(), want, fight) end, 1)
-    char.asked, char.reminders = { owned = ns.OwnedKey(text), want = want .. "|" .. fight, count = #specs * #fights }, 0
+    SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;want=%s;fights=%s;rb=%s;db=%s;items="):format(time(), want, fight, rb, db) end, 1)
+    char.asked, char.reminders = { owned = ns.OwnedKey(text), want = table.concat({ want, fight, rb, db }, "|"), count = #specs * #fights }, 0
     ReloadUI()
 end
 

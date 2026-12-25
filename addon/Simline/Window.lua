@@ -159,6 +159,8 @@ local function Build()
     win.goTitle = Text(win.left, 12, C.muted)
     win.goTitle:SetPoint("BOTTOMLEFT", 10, 126)
     win.goTitle:SetText(L["Diese Kämpfe simulieren:"])
+    win.buffs = Button(win.left, L["Buffs & Gruppe"], 169, 26, function() ns.ToggleBuffs() end)
+    win.buffs:SetPoint("BOTTOMLEFT", 8, 148)
 
     win.summary = Text(body, 14)
     win.summary:SetPoint("TOPLEFT", 200, -42)
@@ -347,6 +349,89 @@ function ns.Refresh()
         row.note = (L["%s\n%s, aus: %s"]):format(u.src ~= "" and u.src or L["Herkunft unbekannt"], SLOTNAME[u.slot] or "", u.list)
         row:Show()
     end
+end
+
+-- The panel with the buffs lies over the results, right of the ticks for specs and fights.
+local panel
+local COLUMNS = { { 1, 2, 3 }, { 4, 5 }, { 6, 7, 8 }, { 9, 10 } } -- which groups of ns.BUFFS stand below each other
+
+local function RefreshBuffs()
+    local set, changed = ns.Buffs(panel.where)
+    for _, b in ipairs(panel.where_) do b:SetOn(b.key == panel.where) end
+    for _, c in ipairs(panel.checks) do
+        if c.group then c:SetChecked(ns.HasClass(panel.where, c.group)) else c:SetChecked(set[c.key] == true) end
+    end
+    panel.hint:SetText((panel.where == "raid" and L["Gilt für den Raid-Boss."] or L["Gilt für Dungeon-Boss und Dungeon-Cleave."])
+        .. " " .. L["* zählt nur gegen einzelne Ziele, nicht beim Cleave."] .. "\n" .. L["Danach auf „Simulieren“ klicken. Heiler und Charaktere unter 60 rechnen ohne Buffs."])
+    panel.reset:SetShown(changed)
+end
+
+local function BuildBuffs()
+    panel = CreateFrame("Frame", nil, win)
+    panel:SetPoint("TOPLEFT", 186, -31)
+    panel:SetPoint("BOTTOMRIGHT", -1, 1)
+    panel:SetFrameLevel(win:GetFrameLevel() + 30)
+    panel:EnableMouse(true)
+    Fill(panel, C.win)
+    panel.where, panel.where_, panel.checks = "group", {}, {}
+    local title = Text(panel, 16)
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText(L["Welche Buffs sind dabei?"])
+    for i, w in ipairs({ { "group", L["Dungeon"] }, { "raid", L["Raid"] } }) do
+        local b = Button(panel, w[2], 100, 26, function() panel.where = w[1]; RefreshBuffs() end)
+        b:SetPoint("TOPLEFT", 16 + (i - 1) * 106, -44)
+        b.key = w[1]
+        panel.where_[i] = b
+    end
+    local group = Button(panel, L["Aus meiner Gruppe"], 170, 26, function()
+        if not ns.BuffsFromGroup(panel.where) then ns.Print(L["Du bist gerade in keiner Gruppe."]) end
+        RefreshBuffs()
+    end)
+    group:SetPoint("TOPLEFT", 244, -44)
+    panel.reset = Button(panel, L["Standard"], 100, 26, function() ns.ResetBuffs(panel.where); RefreshBuffs() end)
+    panel.reset:SetPoint("LEFT", group, "RIGHT", 6, 0)
+    local function Line(col, y, name, color, click)
+        local c = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+        c:SetSize(24, 24)
+        c:SetPoint("TOPLEFT", 12 + (col - 1) * 181 + (color and 0 or 12), y)
+        c:SetScript("OnClick", function(self) click(self:GetChecked() and true or false); RefreshBuffs() end)
+        local label = Text(panel, color and 14 or 13, color)
+        label:SetPoint("LEFT", c, "RIGHT", 3, 0)
+        label:SetText(name)
+        c.group, c.key = false, false
+        panel.checks[#panel.checks + 1] = c
+        return c
+    end
+    for col, groups in ipairs(COLUMNS) do
+        local y = -86
+        for _, i in ipairs(groups) do
+            local g = ns.BUFFS[i]
+            local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class]
+            local name = g.class == "SELF" and L["Verbrauch"] or LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[g.class] or g.class
+            Line(col, y, name, color and { color.r, color.g, color.b } or C.accent, function(on) ns.SetClass(panel.where, g, on) end).group = g
+            for _, b in ipairs(g) do
+                y = y - 23
+                Line(col, y, L[b.name], nil, function(on) ns.SetBuff(panel.where, b.key, on) end).key = b.key
+            end
+            y = y - 34
+        end
+    end
+    panel.hint = Text(panel, 12, C.muted)
+    panel.hint:SetPoint("BOTTOMLEFT", 16, 16)
+    panel.hint:SetWidth(560)
+    panel.hint:SetWordWrap(true)
+    local done = Button(panel, L["Fertig"], 110, 28, function() ns.ToggleBuffs() end)
+    done:SetPoint("BOTTOMRIGHT", -14, 14)
+    done:SetOn(true)
+    panel:Hide()
+end
+
+function ns.ToggleBuffs()
+    if not win then Build() end
+    if not panel then BuildBuffs() end
+    panel:SetShown(not panel:IsShown())
+    win.buffs:SetOn(panel:IsShown())
+    if panel:IsShown() then RefreshBuffs() end
 end
 
 -- "Really?" over the window, before the interface is reloaded

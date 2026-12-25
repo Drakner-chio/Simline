@@ -69,7 +69,7 @@ for i in exp:
     elif where == 'b': n += 1; g.bags[n] = key
     else: m += 1; g.bankbag[m] = key
 lua.execute(open(results).read())
-for f in ('Locale', 'Specs', 'Talents', 'Core', 'Equip', 'Window', 'Minimap'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
+for f in ('Locale', 'Specs', 'Buffs', 'Talents', 'Core', 'Equip', 'Window', 'Minimap'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
 ev = next(f for f in g.frames.values() if f.scripts['OnEvent'])
 fire = ev.scripts['OnEvent']
 def flush():
@@ -84,7 +84,7 @@ ns.Request(); assert g.reloads == 0, 'asks first'
 assert any('Skillungen: 6, Kämpfe: 3' in str(f.text) for f in g.texts.values())
 ns.Request(True); assert g.reloads == 1; g.reloads = 0
 out = g.SimlineDB.export['Testo Sterone-Forever']
-assert ';want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;items=' in out, out[:300]
+assert ';want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;rb=;db=fort,food,oil;items=' in out, out[:300]
 assert ns.IsPending()
 print(out[:260])
 assert 'tal.3=03--05' in out, out
@@ -118,7 +118,7 @@ def fresh(locale, res):
     n = lua.table()
     g.locale, g.said, g.timers, g.frames = locale, lua.table(), lua.table(), lua.table()
     lua.execute(res)
-    for f in ('Locale', 'Specs', 'Talents', 'Core', 'Equip', 'Window', 'Minimap'): load(open(f'{root}/Simline/{f}.lua').read(), f, n)
+    for f in ('Locale', 'Specs', 'Buffs', 'Talents', 'Core', 'Equip', 'Window', 'Minimap'): load(open(f'{root}/Simline/{f}.lua').read(), f, n)
     e = next(f for f in g.frames.values() if f.scripts['OnEvent'])
     e.scripts['OnEvent'](e, 'ADDON_LOADED', 'Simline')
     return n, lambda *a: e.scripts['OnEvent'](e, *a)
@@ -132,7 +132,7 @@ rel = g.reloads; n.Request(); assert g.reloads == rel, 'no fight ticked'
 n.Tick('pack', True); n.Request(); assert g.reloads == rel, 'asks first'
 assert any(f.text == 'Reload and sim' for f in n_texts())
 n.Request(True); assert g.reloads == rel + 1
-assert ';want=prot_balanced;fights=pack;items=' in g.SimlineDB.export['Testo Sterone-Forever']
+assert ';want=prot_balanced;fights=pack;rb=;db=fort,food,oil;items=' in g.SimlineDB.export['Testo Sterone-Forever']
 ev2('PLAYER_ENTERING_WORLD'); flush()
 assert list(offers.values()) == ['Your sim should be done.'], list(offers.values())
 ev2('PLAYER_ENTERING_WORLD'); flush()
@@ -146,7 +146,7 @@ assert len(offers) == 3
 ev2('PLAYER_ENTERING_WORLD'); flush(); assert len(offers) == 3, 'one hint per reload'
 owned = n.OwnedKey(g.SimlineDB.export['Testo Sterone-Forever'])
 wid, went, wsuf = g.worn[1].split(':')
-n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", want = "prot_balanced|pack", owned = "%s", unknown = { 7, 8 }, profiles = {'
+n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", want = "prot_balanced|pack||fort,food,oil", owned = "%s", unknown = { 7, 8 }, profiles = {'
   '{ key = "prot_balanced", name = "Schutz", fight = "boss", own = true, est = false, dps = 0, threat = 900, taken = 100, health = 8000, set = { { slot = 1, id = %s, e = %s, s = %s } }, alts = {}, '
   'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } }, '
   'scenes = { pack = { own = true, est = false, dps = 0, threat = 1234, taken = 50, health = 8000, set = { { slot = 1, id = 77, e = 0, s = 0 } }, alts = {}, upgrades = {}, lists = {} } } } } } } }' % (owned, wid, went, wsuf))
@@ -169,6 +169,21 @@ g.SimlineDB.scene = None
 g.SimlineDB.pick = 'arms'; n.Refresh()
 assert any('Not simmed yet' in str(f.text) for f in n_texts())
 n.Tick('arms', True); assert n.IsTicked('arms') and not n.IsTicked('fury')
+lua.execute('''grouped = false; party = { party1 = "SHAMAN", party2 = "PRIEST", party3 = "PALADIN", party4 = "WARRIOR" }
+function IsInGroup() return grouped end function IsInRaid() return false end function UnitIsUnit() return false end
+function UnitExists(u) return party[u] ~= nil end
+local old = UnitClass; function UnitClass(u) if party[u] then return party[u], party[u] end return old(u) end''')
+n.ToggleBuffs(); assert any('Which buffs' in str(f.text) for f in n_texts())
+assert n.BuffsFromGroup('group') is False
+g.grouped = True; assert n.BuffsFromGroup('group') is True
+assert n.BuffList('group') == 'fort,kings,soe,wf,shout,sunder,food,oil', n.BuffList('group')
+assert n.BuffList('raid') == ''
+n.SetBuff('raid', 'wf', False); assert ',wf,' not in n.BuffList('raid') and 'flask' in n.BuffList('raid')
+n.ResetBuffs('raid'); assert n.BuffList('raid') == ''
+for grp in n.BUFFS.values(): n.SetClass('group', grp, False)
+assert n.BuffList('group') == 'none'
+n.SetClass('group', n.BUFFS[8], True); assert n.BuffList('group') == 'trueshot,mark'
+n.ToggleBuffs()
 n.Offer('x')
 b = g.named['SimlineMinimapButton']; win = g.named['SimlineWindow']
 was = win.shown; b.scripts['OnClick'](b); assert win.shown != was; b.scripts['OnClick'](b); assert win.shown == was
