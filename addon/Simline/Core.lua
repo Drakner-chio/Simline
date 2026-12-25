@@ -261,6 +261,7 @@ f:SetScript("OnEvent", function(_, event, arg)
         SimlineDB = SimlineDB or {}
         SimlineDB.export = SimlineDB.export or {}
         SimlineDB.chars = SimlineDB.chars or {}
+        ns.UpdateMinimap()
         for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
             "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_REGEN_ENABLED" }) do
             pcall(f.RegisterEvent, f, e)
@@ -299,9 +300,12 @@ SlashCmdList.SIMLINE = function(msg)
     elseif cmd == "share" and (rest == "on" or rest == "off") then
         char.share = rest == "on"
         ns.Print(char.share and L["Dieser Charakter wird wieder hochgeladen."] or L["Dieser Charakter wird nicht mehr hochgeladen, ab dem nächsten /reload."])
+    elseif cmd == "minimap" then
+        SimlineDB.noMinimap = not SimlineDB.noMinimap or nil
+        ns.UpdateMinimap()
     elseif cmd == "" then
         ns.Toggle()
     else
-        ns.Print(L["/simline öffnet das Fenster. /simline ignore [Item] nimmt ein Item aus der Rechnung, nochmal nimmt es wieder rein. /simline share off lädt diesen Charakter nicht mehr hoch."])
+        ns.Print(L["/simline öffnet das Fenster. /simline ignore [Item] nimmt ein Item aus der Rechnung, nochmal nimmt es wieder rein. /simline share off lädt diesen Charakter nicht mehr hoch. /simline minimap blendet den Minimap-Knopf ein oder aus."])
     end
 end

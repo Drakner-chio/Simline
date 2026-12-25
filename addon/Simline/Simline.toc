@@ -4,8 +4,11 @@
 ## Notes: The best sets from your bags and bank, simmed with WoWSims on your computer.
 ## Notes-deDE: Die besten Sets aus Taschen und Bank, simuliert mit WoWSims auf deinem PC.
 ## IconTexture: Interface\AddOns\Simline\media\Logo
+## AddonCompartmentFunc: Simline_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: Simline_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: Simline_OnCompartmentLeave
 ## Author: Drakner-chio
-## Version: 0.6.0
+## Version: 0.6.1
 ## SavedVariables: SimlineDB
 
 Results.lua
@@ -15,3 +18,4 @@ Talents.lua
 Core.lua
 Equip.lua
 Window.lua
+Minimap.lua

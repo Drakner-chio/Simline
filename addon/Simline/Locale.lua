@@ -8,6 +8,8 @@ if not german then
     for k, v in pairs({
         ["Setz erst ein Häkchen bei einer Skillung und einem Kampf."] = "Tick a spec and a fight first.",
         ["Dieser Charakter ist vom Hochladen ausgenommen: /simline share on"] = "This character is excluded from uploading: /simline share on",
+        ["Klick: Fenster öffnen oder schließen"] = "Click: open or close the window",
+        ["Ziehen: Knopf verschieben. /simline minimap blendet ihn aus."] = "Drag: move the button. /simline minimap hides it.",
         ["Simulieren"] = "Sim now",
         ["Diese Kämpfe simulieren:"] = "Fights to sim:",
         ["Wird simuliert. Danach einmal neu laden."] = "Being simmed. Reload once after that.",
@@ -69,7 +71,7 @@ if not german then
         [" zählt wieder mit."] = " counts again.",
         ["Dieser Charakter wird wieder hochgeladen."] = "This character is uploaded again.",
         ["Dieser Charakter wird nicht mehr hochgeladen, ab dem nächsten /reload."] = "This character is no longer uploaded, from the next /reload on.",
-        ["/simline öffnet das Fenster. /simline ignore [Item] nimmt ein Item aus der Rechnung, nochmal nimmt es wieder rein. /simline share off lädt diesen Charakter nicht mehr hoch."] = "/simline opens the window. /simline ignore [item] leaves an item out, once more takes it back in. /simline share off stops uploading this character.",
+        ["/simline öffnet das Fenster. /simline ignore [Item] nimmt ein Item aus der Rechnung, nochmal nimmt es wieder rein. /simline share off lädt diesen Charakter nicht mehr hoch. /simline minimap blendet den Minimap-Knopf ein oder aus."] = "/simline opens the window. /simline ignore [item] leaves an item out, once more takes it back in. /simline share off stops uploading this character. /simline minimap shows or hides the minimap button.",
         ["BiS Ausgewogen"] = "BiS balanced",
         ["BiS Offensiv"] = "BiS offensive",
         ["Pre-BiS Ausgewogen"] = "Pre-BiS balanced",

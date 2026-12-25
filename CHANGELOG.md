@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- New: a minimap button that opens the window, and an entry in the minimap's addon menu. `/simline minimap` hides or shows the button.
+
 ## 0.6.0
 
 - New: nothing is simmed by itself any more. Tick specs and fights on the left of the window and click "Sim now"; that reloads the interface and hands the job on. A relog or a plain /reload no longer starts a sim.

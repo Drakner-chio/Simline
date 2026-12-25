@@ -20,7 +20,9 @@ local impl = {
 }
 mt.__index = function(_, k) return impl[k] or function() end end
 frames = {}
-function CreateFrame() local w = widget(); frames[#frames+1] = w; return w end
+named = {}
+function CreateFrame(_, name) local w = widget(); frames[#frames+1] = w; if name then named[name] = w end; return w end
+Minimap = widget(); Minimap.GetWidth = function() return 140 end
 UIParent = widget(); GameTooltip = widget(); UISpecialFrames = {}; SlashCmdList = {}
 tinsert = table.insert; date = os.date; time = os.time
 function strsplit(sep, s) local o = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do o[#o+1] = p end; return unpack(o) end
@@ -67,7 +69,7 @@ for i in exp:
     elif where == 'b': n += 1; g.bags[n] = key
     else: m += 1; g.bankbag[m] = key
 lua.execute(open(results).read())
-for f in ('Locale', 'Specs', 'Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
+for f in ('Locale', 'Specs', 'Talents', 'Core', 'Equip', 'Window', 'Minimap'): load(open(f'{root}/Simline/{f}.lua').read(), f, ns)
 ev = next(f for f in g.frames.values() if f.scripts['OnEvent'])
 fire = ev.scripts['OnEvent']
 def flush():
@@ -114,7 +116,7 @@ def fresh(locale, res):
     n = lua.table()
     g.locale, g.said, g.timers, g.frames = locale, lua.table(), lua.table(), lua.table()
     lua.execute(res)
-    for f in ('Locale', 'Specs', 'Talents', 'Core', 'Equip', 'Window'): load(open(f'{root}/Simline/{f}.lua').read(), f, n)
+    for f in ('Locale', 'Specs', 'Talents', 'Core', 'Equip', 'Window', 'Minimap'): load(open(f'{root}/Simline/{f}.lua').read(), f, n)
     e = next(f for f in g.frames.values() if f.scripts['OnEvent'])
     e.scripts['OnEvent'](e, 'ADDON_LOADED', 'Simline')
     return n, lambda *a: e.scripts['OnEvent'](e, *a)
@@ -164,6 +166,10 @@ g.SimlineDB.pick = 'arms'; n.Refresh()
 assert any('Not simmed yet' in str(f.text) for f in n_texts())
 n.Tick('arms', True); assert n.IsTicked('arms') and not n.IsTicked('fury')
 n.Offer('x')
+b = g.named['SimlineMinimapButton']; win = g.named['SimlineWindow']
+was = win.shown; b.scripts['OnClick'](b); assert win.shown != was; b.scripts['OnClick'](b); assert win.shown == was
+b.scripts['OnEnter'](b); g.Simline_OnCompartmentEnter(None, b)
+g.SlashCmdList.SIMLINE('minimap'); assert not b.shown; g.SlashCmdList.SIMLINE('minimap'); assert b.shown
 g.SlashCmdList.SIMLINE('share off'); assert g.SimlineDB.chars['Testo Sterone-Forever'].share is False
 g.SlashCmdList.SIMLINE('share on'); assert g.SimlineDB.chars['Testo Sterone-Forever'].share is True
 print('OK')
