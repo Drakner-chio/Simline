@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- Fixed: the reload buttons did nothing, because the game blocks a reload that comes from an addon. The game now does it itself. In combat the addon asks you to type `/reload`.
+
 ## 0.8.0
 
 - New: "Worth getting" shows armor sets you are up to three pieces away from, when the pieces together with their bonus beat what you have. Hover the line to see which pieces are missing and where they come from.

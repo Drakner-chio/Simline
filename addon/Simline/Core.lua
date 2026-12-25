@@ -164,7 +164,7 @@ function ns.Snapshot()
 end
 
 -- Writes the job down for the program on the PC, which sees it as soon as the interface was reloaded.
--- Asks first, because the reload comes at once.
+-- Asks first; the button that says yes reloads right after this ran.
 function ns.Request(confirmed)
     local char, key = ns.Char()
     local specs, fights = ns.Ticked()
@@ -181,7 +181,6 @@ function ns.Request(confirmed)
     -- n makes every click a new text, so a sim that failed is tried again.
     SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;v=2;want=%s;fights=%s;rb=%s;db=%s;items="):format(time(), want, fight, rb, db) end, 1)
     char.asked, char.reminders = { owned = ns.OwnedKey(text), want = table.concat({ want, fight, rb, db }, "|"), count = #specs * #fights }, 0
-    ReloadUI()
 end
 
 -- Whether the last click has no result yet

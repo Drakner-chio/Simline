@@ -58,6 +58,7 @@ if not german then
         ["Tränke & Bomben"] = "Potions & bombs",
         ["Set: %s, noch %d"] = "Set: %s, %d to go",
         ["Mit %d Teilen: %s. Dir fehlen:"] = "With %d pieces: %s. You lack:",
+        ["Hier darf das Addon nicht selbst neu laden. Tipp bitte /reload ein."] = "The addon may not reload by itself here. Please type /reload.",
         ["Simulieren"] = "Sim now",
         ["Diese Kämpfe simulieren:"] = "Fights to sim:",
         ["Wird simuliert. Danach einmal neu laden."] = "Being simmed. Reload once after that.",

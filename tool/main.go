@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var toolVersion = "0.8.0"
+var toolVersion = "0.8.1"
 
 func savedFiles(wow string) []string {
 	m, _ := filepath.Glob(filepath.Join(wow, "WTF", "Account", "*", "SavedVariables", "Simline.lua"))

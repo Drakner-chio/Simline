@@ -22,7 +22,11 @@ mt.__index = function(_, k) return impl[k] or function() end end
 frames = {}
 named = {}
 function CreateFrame(_, name) local w = widget(); frames[#frames+1] = w; if name then named[name] = w end; return w end
-Minimap = widget(); impl.GetFrameLevel = function() return 1 end; Minimap.GetWidth = function() return 140 end
+Minimap = widget(); impl.GetFrameLevel = function() return 1 end
+function impl.SetAttribute(s, k, v) s.attr = rawget(s, "attr") or {}; s.attr[k] = v end
+function impl.HookScript(s, k, f) local old = s.scripts[k]; s.scripts[k] = function(...) if old then old(...) end f(...) end end
+for _, k in ipairs({ "GetLeft", "GetBottom", "GetEffectiveScale", "GetWidth", "GetHeight" }) do impl[k] = function() return 10 end end
+ Minimap.GetWidth = function() return 140 end
 UIParent = widget(); GameTooltip = widget(); UISpecialFrames = {}; SlashCmdList = {}
 tinsert = table.insert; date = os.date; time = os.time
 function strsplit(sep, s) local o = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do o[#o+1] = p end; return unpack(o) end
@@ -39,7 +43,7 @@ function UnitRace() return "Orc", "Orc" end
 function UnitLevel() return 60 end
 function GetProfessions() return 1, 2, nil, 4 end
 function GetProfessionInfo(i) return "x", 1, 300, 300, 1, 1, ({164, 186, 0, 356})[i] end
-reloads = 0; function ReloadUI() reloads = reloads + 1 end
+reloads = 0; function ReloadUI() error('the game blocks this') end
 locale = "deDE"; function GetLocale() return locale end
 worn, bags, bankbag, cursor = {}, {}, {}, nil
 local function lk(k) if not k then return end local i, e, s = k:match("(%d+):(%d+):(%d+)"); return ("|cnIQ4:|Hitem:%s:%s:::::%s:60|h[Item]|h|r"):format(i, e == "0" and "" or e, s == "0" and "" or s) end
@@ -82,7 +86,7 @@ fire(ev, 'BANKFRAME_OPENED'); flush(); fire(ev, 'BANKFRAME_CLOSED')
 assert g.SimlineDB.export['Testo Sterone-Forever'] is None, 'nothing is handed on without a click'
 ns.Request(); assert g.reloads == 0, 'asks first'
 assert any('Skillungen: 6, Kämpfe: 3' in str(f.text) for f in g.texts.values())
-ns.Request(True); assert g.reloads == 1; g.reloads = 0
+ns.Request(True)
 out = g.SimlineDB.export['Testo Sterone-Forever']
 assert ';v=2;want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;rb=;db=fort,food,oil;items=' in out, out[:300]
 assert ns.IsPending()
@@ -131,7 +135,19 @@ for k in ('prot_survival', 'prot_threat', 'fury', 'fury2h', 'arms', 'raid', 'bos
 rel = g.reloads; n.Request(); assert g.reloads == rel, 'no fight ticked'
 n.Tick('pack', True); n.Request(); assert g.reloads == rel, 'asks first'
 assert any(f.text == 'Reload and sim' for f in n_texts())
-n.Request(True); assert g.reloads == rel + 1
+
+yes = next(f for f in n_texts() if f.text == 'Reload and sim')
+btn = lua.eval('function() for _, f in ipairs(frames) do if type(rawget(f, "label")) == "table" and rawget(f, "label").text == "Reload and sim" then return f end end end')()
+assert btn is not None
+g.combat = True; btn.scripts['OnEnter'](btn); assert g.named['SimlineReloadButton'] is None, 'no secure button in combat'
+g.combat = False; btn.scripts['OnEnter'](btn); cover = g.named['SimlineReloadButton']
+assert cover.shown and cover.attr['macrotext'] == '/reload' and cover.attr['type'] == 'macro' and cover.attr['useOnKeyDown'] is False
+g.SimlineDB.export['Testo Sterone-Forever'] = None
+cover.scripts['PreClick'](cover)          # the job is written down before the game reloads
+cover.scripts['OnLeave'](cover); assert not cover.shown
+btn.scripts['OnEnter'](btn); assert cover.shown; btn.scripts['OnHide'](btn); assert not cover.shown, 'goes with the button below'
+btn.scripts['OnEnter'](btn); cover.scripts['OnEvent'](cover); assert not cover.shown, 'gone before combat'
+btn.scripts['OnClick'](btn); assert 'type /reload' in str(list(g.said.values()))
 assert ';want=prot_balanced;fights=pack;rb=;db=fort,food,oil;items=' in g.SimlineDB.export['Testo Sterone-Forever']
 ev2('PLAYER_ENTERING_WORLD'); flush()
 assert list(offers.values()) == ['Your sim should be done.'], list(offers.values())

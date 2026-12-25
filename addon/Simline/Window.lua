@@ -111,6 +111,53 @@ local function Row(parent, width)
     return r
 end
 
+-- The game blocks a reload that comes from an addon, even after a click. So while the mouse is over one of our reload
+-- buttons, a button of the game's own secure kind lies exactly on top and runs /reload itself. It belongs to no frame
+-- of ours, because our window could not be opened or closed in combat otherwise.
+local cover, covered
+local function Uncover()
+    if cover and not InCombatLockdown() then cover:Hide() end
+    if covered then covered:SetOn(covered.on) end
+    covered = nil
+end
+
+local function Cover(b)
+    if InCombatLockdown() then return end
+    if not cover then
+        cover = CreateFrame("Button", "SimlineReloadButton", UIParent, "SecureActionButtonTemplate")
+        cover:SetFrameStrata("TOOLTIP")
+        cover:RegisterForClicks("LeftButtonUp")
+        cover:SetAttribute("useOnKeyDown", false)
+        cover:SetAttribute("type", "macro")
+        cover:SetAttribute("macrotext", "/reload")
+        cover:SetScript("PreClick", function() if covered and covered.before then covered.before() end end)
+        cover:SetScript("OnLeave", Uncover)
+        cover:SetScript("OnEvent", function(self) self:Hide() end) -- the last moment before combat locks it
+        cover:RegisterEvent("PLAYER_REGEN_DISABLED")
+    end
+    local scale = b:GetEffectiveScale() / cover:GetEffectiveScale()
+    cover:ClearAllPoints()
+    cover:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", b:GetLeft() * scale, b:GetBottom() * scale)
+    cover:SetSize(b:GetWidth() * scale, b:GetHeight() * scale)
+    covered = b
+    cover:Show()
+    if not b.on then b.bg:SetColorTexture(unpack(C.btnHi)) end
+end
+
+-- before = what has to happen ahead of the reload
+local function ReloadButton(parent, text, w, h, before)
+    local b
+    b = Button(parent, text, w, h, function()
+        -- Only without the cover: in combat, or clicked by something else than the mouse.
+        if b.before then b.before() end
+        ns.Print(L["Hier darf das Addon nicht selbst neu laden. Tipp bitte /reload ein."])
+    end)
+    b.before = before
+    b:HookScript("OnEnter", Cover)
+    b:HookScript("OnHide", function() if covered == b then Uncover() end end)
+    return b
+end
+
 local function Check(parent, key)
     local b = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     b:SetSize(24, 24)
@@ -196,7 +243,7 @@ local function Build()
     win.save = Button(body, L["Als Set speichern"], 150, 26, function() ns.SaveSet(current.name, current.scene == "boss" and " Boss" or current.scene == "pack" and " Clv") end)
     win.save:SetPoint("LEFT", win.equip, "RIGHT", 8, 0)
 
-    win.reload = Button(body, L["Neu laden"], 110, 26, function() ReloadUI() end)
+    win.reload = ReloadButton(body, L["Neu laden"], 110, 26)
     win.reload:SetPoint("BOTTOMRIGHT", -14, 12)
 
     win.upTitle = Text(body, 14)
@@ -490,7 +537,7 @@ function ns.Confirm(text, yes)
         hint:SetWordWrap(true)
         hint:SetJustifyH("CENTER")
         hint:SetText(L["Dafür wird das Interface jetzt neu geladen (/reload)."])
-        ask.yes = Button(box, L["Neu laden & simulieren"], 190, 30, function() ask:Hide(); ask.go() end)
+        ask.yes = ReloadButton(box, L["Neu laden & simulieren"], 190, 30, function() ask.go() end)
         ask.yes:SetPoint("BOTTOMRIGHT", box, "BOTTOM", 35, 16)
         ask.yes:SetOn(true)
         ask.no = Button(box, L["Abbrechen"], 110, 30, function() ask:Hide() end)
@@ -519,7 +566,7 @@ function ns.Offer(text)
         offer.text:SetPoint("LEFT", 12, 0)
         local close = Button(offer, "×", 26, 26, function() offer:Hide() end)
         close:SetPoint("RIGHT", -7, 0)
-        local go = Button(offer, L["Neu laden"], 100, 26, function() ReloadUI() end)
+        local go = ReloadButton(offer, L["Neu laden"], 100, 26)
         go:SetPoint("RIGHT", close, "LEFT", -6, 0)
         go:SetOn(true)
     end
