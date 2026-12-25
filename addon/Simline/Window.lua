@@ -349,6 +349,44 @@ function ns.Refresh()
     end
 end
 
+-- "Really?" over the window, before the interface is reloaded
+local ask
+function ns.Confirm(text, yes)
+    if not win then Build() end
+    if not ask then
+        ask = CreateFrame("Frame", nil, win)
+        ask:SetAllPoints()
+        ask:SetFrameLevel(win:GetFrameLevel() + 50)
+        ask:EnableMouse(true) -- nothing behind it can be clicked meanwhile
+        Fill(ask, { 0, 0, 0, 0.6 })
+        local edge = CreateFrame("Frame", nil, ask)
+        edge:SetSize(422, 152)
+        edge:SetPoint("CENTER")
+        Fill(edge, C.accent)
+        local box = CreateFrame("Frame", nil, edge)
+        box:SetPoint("TOPLEFT", 1, -1)
+        box:SetPoint("BOTTOMRIGHT", -1, 1)
+        Fill(box, C.card)
+        ask.text = Text(box, 16)
+        ask.text:SetPoint("TOP", 0, -20)
+        local hint = Text(box, 13, C.muted)
+        hint:SetPoint("TOP", ask.text, "BOTTOM", 0, -10)
+        hint:SetWidth(390)
+        hint:SetWordWrap(true)
+        hint:SetJustifyH("CENTER")
+        hint:SetText(L["Dafür wird das Interface jetzt neu geladen (/reload)."])
+        ask.yes = Button(box, L["Neu laden & simulieren"], 190, 30, function() ask:Hide(); ask.go() end)
+        ask.yes:SetPoint("BOTTOMRIGHT", box, "BOTTOM", 35, 16)
+        ask.yes:SetOn(true)
+        ask.no = Button(box, L["Abbrechen"], 110, 30, function() ask:Hide() end)
+        ask.no:SetPoint("LEFT", ask.yes, "RIGHT", 10, 0)
+        win:HookScript("OnHide", function() ask:Hide() end)
+    end
+    ask.text:SetText(text)
+    ask.go = yes
+    ask:Show()
+end
+
 -- A small bar at the top of the screen with a button to reload: only a click may do that.
 local offer
 function ns.Offer(text)

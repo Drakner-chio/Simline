@@ -22,7 +22,7 @@ mt.__index = function(_, k) return impl[k] or function() end end
 frames = {}
 named = {}
 function CreateFrame(_, name) local w = widget(); frames[#frames+1] = w; if name then named[name] = w end; return w end
-Minimap = widget(); Minimap.GetWidth = function() return 140 end
+Minimap = widget(); impl.GetFrameLevel = function() return 1 end; Minimap.GetWidth = function() return 140 end
 UIParent = widget(); GameTooltip = widget(); UISpecialFrames = {}; SlashCmdList = {}
 tinsert = table.insert; date = os.date; time = os.time
 function strsplit(sep, s) local o = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do o[#o+1] = p end; return unpack(o) end
@@ -80,7 +80,9 @@ lua.execute('SimlineResults = { format = 1, chars = {} }')   # what a leftover S
 fire(ev, 'ADDON_LOADED', 'Simline'); fire(ev, 'PLAYER_ENTERING_WORLD'); flush()
 fire(ev, 'BANKFRAME_OPENED'); flush(); fire(ev, 'BANKFRAME_CLOSED')
 assert g.SimlineDB.export['Testo Sterone-Forever'] is None, 'nothing is handed on without a click'
-ns.Request(); assert g.reloads == 1; g.reloads = 0
+ns.Request(); assert g.reloads == 0, 'asks first'
+assert any('Skillungen: 6, Kämpfe: 3' in str(f.text) for f in g.texts.values())
+ns.Request(True); assert g.reloads == 1; g.reloads = 0
 out = g.SimlineDB.export['Testo Sterone-Forever']
 assert ';want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;items=' in out, out[:300]
 assert ns.IsPending()
@@ -108,7 +110,7 @@ g.combat = True; ns.Equip(p.set, None); g.combat = False
 g.SlashCmdList.SIMLINE('ignore |Hitem:280904::|h'); print('\n'.join(g.said.values()))
 assert ns.IsStale(), 'ignored item should ask for a new sim'
 assert '280904:' in g.SimlineDB.export['Testo Sterone-Forever'], 'waits for the click'
-ns.Request()
+ns.Request(True)
 assert '280904:' not in g.SimlineDB.export['Testo Sterone-Forever']
 
 # The companion app: sets as lists, a hint when results should be there, and English texts
@@ -127,7 +129,9 @@ n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} 
 n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
 for k in ('prot_survival', 'prot_threat', 'fury', 'fury2h', 'arms', 'raid', 'boss', 'pack'): n.Tick(k, False)
 rel = g.reloads; n.Request(); assert g.reloads == rel, 'no fight ticked'
-n.Tick('pack', True); n.Request(); assert g.reloads == rel + 1
+n.Tick('pack', True); n.Request(); assert g.reloads == rel, 'asks first'
+assert any(f.text == 'Reload and sim' for f in n_texts())
+n.Request(True); assert g.reloads == rel + 1
 assert ';want=prot_balanced;fights=pack;items=' in g.SimlineDB.export['Testo Sterone-Forever']
 ev2('PLAYER_ENTERING_WORLD'); flush()
 assert list(offers.values()) == ['Your sim should be done.'], list(offers.values())

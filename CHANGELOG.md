@@ -3,6 +3,7 @@
 ## 0.6.1
 
 - New: a minimap button that opens the window, and an entry in the minimap's addon menu. `/simline minimap` hides or shows the button.
+- "Sim now" asks before it reloads the interface.
 
 ## 0.6.0
 

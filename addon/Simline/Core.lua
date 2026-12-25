@@ -164,11 +164,15 @@ function ns.Snapshot()
 end
 
 -- Writes the job down for the program on the PC, which sees it as soon as the interface was reloaded.
-function ns.Request()
+-- Asks first, because the reload comes at once.
+function ns.Request(confirmed)
     local char, key = ns.Char()
     local specs, fights = ns.Ticked()
     if #specs == 0 or #fights == 0 then return ns.Print(L["Setz erst ein Häkchen bei einer Skillung und einem Kampf."]) end
     if char.share == false and ns.HasApp() then return ns.Print(L["Dieser Charakter ist vom Hochladen ausgenommen: /simline share on"]) end
+    if not confirmed then
+        return ns.Confirm(L["Jetzt simulieren? Skillungen: %d, Kämpfe: %d"]:format(#specs, #fights), function() ns.Request(true) end)
+    end
     local text = ns.Snapshot()
     if not text then return end
     local want, fight = table.concat(specs, ","), table.concat(fights, ",")
