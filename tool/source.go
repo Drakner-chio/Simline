@@ -96,7 +96,7 @@ type sourceJob struct {
 }
 
 // Takes and does one job. Says whether there was one.
-func (s *source) work(eng *engine) bool {
+func (s *source) work(eng *engine, log *activityLog) bool {
 	var j sourceJob
 	err := s.post("next", map[string]any{"version": toolVersion, "sim": eng.version}, &j)
 	if errors.Is(err, errNoJob) {
@@ -115,10 +115,12 @@ func (s *source) work(eng *engine) bool {
 		fmt.Printf("%s Auftrag von der Seite: %s Stufe %d, %d Items\n", start.Format("02.01. 15:04:05"), c.class, c.level, len(c.items))
 		c.name = ""
 		quiet := func(string, ...any) {}
-		r, err := eng.runCharacter(c, options{Fast: j.Fast}, quiet, func(r *charResult) {
+		act := log.begin(true, c)
+		r, err := eng.runCharacter(c, options{Fast: j.Fast, act: act}, quiet, func(r *charResult) {
 			var got struct{ Wanted bool }
 			s.post(j.ID+"/progress", map[string]int{"done": len(r.done), "total": r.total}, &got)
 		})
+		act.end(err)
 		if err != nil {
 			answer["error"] = err.Error()
 		} else {

@@ -27,6 +27,7 @@ button.quiet { background:#23262d; color:var(--text) }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
 progress { width:100%; height:10px; accent-color:var(--accent) }
 .muted { color:var(--muted) } .good { color:var(--good) } .warn { color:var(--warn) } .bad { color:var(--bad) }
+#self { border:0; padding:0 } #self h2 { margin:0 }
 details { border-top:1px solid var(--line); padding:10px 0 }
 summary { cursor:pointer; display:flex; flex-wrap:wrap; gap:4px 16px }
 summary b { min-width:200px } summary .time { margin-left:auto; color:var(--muted); font-variant-numeric:tabular-nums }
@@ -36,6 +37,13 @@ ul { list-style:none; margin:0; padding:0 } li { padding:2px 0; display:flex; ga
 li .slot { color:var(--muted); min-width:92px; font-size:14px } li .gain { margin-left:auto; color:var(--good); font-variant-numeric:tabular-nums }
 small { color:var(--muted); display:block }
 a { color:var(--accent) }
+.job { border-top:1px solid var(--line); padding:12px 0 } .job:first-of-type { border-top:0 }
+.head { display:flex; flex-wrap:wrap; gap:2px 14px; align-items:baseline } .head b { font-size:17px } .head .time { margin-left:auto; font-variant-numeric:tabular-nums }
+.scroll { overflow-x:auto } table { border-collapse:collapse; width:100%; margin-top:8px; font-variant-numeric:tabular-nums }
+th { text-align:left; font-size:14px; font-weight:600; color:var(--muted) } th, td { padding:5px 16px 5px 0; white-space:nowrap } tbody th { color:var(--text); font-size:15px; font-weight:400 }
+#past summary, #self summary { flex-wrap:nowrap; align-items:baseline; gap:10px } #past summary::before, #self > summary::before { content:"▸"; color:var(--muted) } #past details[open] > summary::before, #self[open] > summary::before { content:"▾" }
+#past summary b { min-width:0 } .head .bad { color:var(--bad) } tbody th, td { vertical-align:baseline }
+.now { color:var(--accent); font-weight:600 }
 </style>
 </head>
 <body>
@@ -48,7 +56,18 @@ a { color:var(--accent) }
 </section>
 
 <section class="card">
-<h2>Charakter</h2>
+<h2>Gerade in Arbeit</h2>
+<div id="now"><p class="muted">Gerade nichts. Neue Aufträge erscheinen hier von selbst.</p></div>
+</section>
+
+<section class="card">
+<h2>Zuletzt simuliert</h2>
+<p class="muted" id="sum">Seit dem Start des Servers noch nichts.</p>
+<div id="past"></div>
+</section>
+
+<section class="card">
+<details id="self"><summary><h2>Hier selbst simulieren</h2></summary>
 <p class="muted">Wähle die Datei <code>Simline.lua</code> aus <code>WTF\Account\…\SavedVariables</code> oder nimm einen Beispiel-Charakter zum Messen.</p>
 <div class="row">
 <button class="quiet" id="pick">Simline.lua wählen</button><input type="file" id="file" accept=".lua" hidden>
@@ -62,6 +81,7 @@ a { color:var(--accent) }
 <button id="go">Simulieren</button>
 </div>
 <p id="error" class="bad" role="alert"></p>
+</details>
 </section>
 
 <section class="card" id="result" hidden>
@@ -103,7 +123,7 @@ $("pick").onclick = () => $("file").click();
 $("file").onchange = async () => {
   const f = $("file").files[0]; if (!f) return;
   const all = [...(await f.text()).matchAll(/"(SIMLINE1;[^"]*)"/g)].map(m => m[1]);
-  $("error").textContent = all.length ? "" : "In der Datei steht kein Simline-Charakter. Im Spiel einmal /reload machen.";
+  $("error").textContent = all.length ? "" : "In der Datei steht kein Simline-Charakter. Im Spiel /simline öffnen und auf „Simulieren“ klicken.";
   $("found").replaceChildren(...all.map(a => new Option((a.match(/;name=([^;]*)/) || [, "?"])[1] + " · Stufe " + (a.match(/;level=(\d+)/) || [, "?"])[1], a)));
   $("found").hidden = all.length < 2;
   if (all.length) $("export").value = all[0];
@@ -152,7 +172,48 @@ function show(j) {
     d.append(cols); return d;
   }));
 }
+const CLASS = { WARRIOR:["Krieger","#c69b6d"], PALADIN:["Paladin","#f48cba"], HUNTER:["Jäger","#aad372"], ROGUE:["Schurke","#fff468"], PRIEST:["Priester","#ffffff"], SHAMAN:["Schamane","#4f9dff"], MAGE:["Magier","#3fc7eb"], WARLOCK:["Hexenmeister","#a3a4f5"], DRUID:["Druide","#ff7c0a"] };
+const FIGHT = { raid:"Raid-Boss", boss:"Dungeon-Boss", pack:"Dungeon-Cleave", "":"Geschätzt" };
+const when = t => { const d = new Date(t), day = d.toDateString() === new Date().toDateString() ? "" : d.toLocaleDateString("de-DE", { day:"2-digit", month:"2-digit" }) + " "; return day + d.toLocaleTimeString("de-DE", { hour:"2-digit", minute:"2-digit" }) };
+function headline(a) {
+  const h = el("div", null, "head"), c = CLASS[a.class] || [a.class, ""], b = el("b", c[0]);
+  b.style.color = c[1];
+  h.append(b, el("span", `Stufe ${a.level} · ${a.items} Items`), el("span", (a.site ? "von der Webseite" : "von dieser Seite") + ", " + when(a.started), "muted"));
+  return h;
+}
+function cell(p) {
+  if (!p) return el("td", "–", "muted");
+  return p.state === "done" ? el("td", "✓ " + time(p.seconds), "good") : p.state === "running" ? el("td", "rechnet, " + time(p.seconds), "now") : p.state === "error" ? el("td", "ging nicht", "warn") : el("td", "wartet", "muted");
+}
+function table(a) {
+  const fights = ["raid", "boss", "pack", ""].filter(f => a.parts.some(p => p.fight === f)), t = el("table"), top = el("tr"), body = el("tbody"), head = el("thead");
+  top.append(el("th", "Skillung"), ...fights.map(f => el("th", FIGHT[f]))); head.append(top); t.append(head, body);
+  for (const s of [...new Set(a.parts.map(p => p.spec))]) {
+    const r = el("tr"), n = el("th", s); n.scope = "row";
+    r.append(n, ...fights.map(f => cell(a.parts.find(p => p.spec === s && p.fight === f)))); body.append(r);
+  }
+  const w = el("div", null, "scroll"); w.append(t); return w;
+}
+const seen = new Set();
+async function activity() {
+  let v; try { v = await api("/api/activity") } catch (e) { return }
+  const run = v.list.filter(a => a.state === "running"), past = v.list.filter(a => a.state !== "running");
+  $("now").replaceChildren(...run.map(a => {
+    const j = el("div", null, "job"), h = headline(a), bar = el("progress"), n = a.parts.filter(p => p.state === "done" || p.state === "error").length;
+    h.append(el("span", time(a.seconds), "time")); bar.max = a.parts.length || 1; bar.value = n; bar.setAttribute("aria-label", "Fortschritt");
+    j.append(h, el("p", `${n} von ${a.parts.length} Kämpfen fertig`, "muted"), bar, table(a)); return j;
+  }));
+  if (!run.length) $("now").append(el("p", "Gerade nichts. Neue Aufträge erscheinen hier von selbst.", "muted"));
+  $("sum").textContent = v.count ? `${v.count} ${v.count === 1 ? "Sim" : "Sims"} seit dem Start des Servers, im Schnitt ${time(v.average)}. Namen kennt der Server nicht, und nach einem Neustart ist die Liste leer.` : "Seit dem Start des Servers noch nichts.";
+  $("past").replaceChildren(...past.map(a => {
+    const d = el("details"), s = el("summary"), h = headline(a); d.open = seen.has(a.started);
+    d.ontoggle = () => d.open ? seen.add(a.started) : seen.delete(a.started);
+    h.style.flex = "1"; h.append(a.state === "error" ? el("span", "Fehler nach " + time(a.seconds), "time bad") : el("span", time(a.seconds), "time")); s.append(h); d.append(s);
+    d.append(a.error ? el("p", a.error, "bad") : table(a)); return d;
+  }));
+}
 status(); setInterval(status, 10000);
+activity(); setInterval(activity, 2000);
 </script>
 </body>
 </html>

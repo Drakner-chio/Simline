@@ -184,6 +184,21 @@ func (c *character) ticked() string {
 	return s
 }
 
+// The fights that are simmed for a spec.
+func (c *character) fightsFor(p *profile) []string {
+	var out []string
+	if c.wantsFight("raid") {
+		out = append(out, "raid")
+	}
+	for _, s := range dungeon {
+		// Unless asked for: one fight is enough for a tank who only wants to survive.
+		if c.wantsFight(s.Key) && (len(c.fights) > 0 || p.Goal != goalSurvival) {
+			out = append(out, s.Key)
+		}
+	}
+	return out
+}
+
 func (c *character) wantsFight(key string) bool {
 	return len(c.fights) == 0 || slices.Contains(c.fights, key)
 }

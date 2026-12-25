@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -94,7 +95,8 @@ func (a *engine) alive() bool {
 }
 
 type options struct {
-	Fast     bool     `json:"fast"`
+	Fast     bool `json:"fast"`
+	act      *activity
 	OwnOnly  bool     `json:"ownOnly"`
 	Profiles []string `json:"profiles"`
 }
@@ -262,6 +264,10 @@ func (a *engine) runCharacter(c *character, opt options, log logger, step func(*
 		return nil, errors.New("keine der gewählten Skillungen passt zu diesem Charakter")
 	}
 	r.total = len(plans)
+	opt.act.plan(plans, c)
+	for i := range plans {
+		plans[i].watch = func(fight, state string) { opt.act.set(i, fight, state) }
+	}
 	step(r)
 	// Several specs at once, shown in the order of the plans.
 	var (
@@ -285,6 +291,7 @@ func (a *engine) runCharacter(c *character, opt options, log logger, step func(*
 					return
 				}
 				res, err := a.runPlan(sim, c, plans[i], pool, opt.Fast, log)
+				opt.act.close(i)
 				mu.Lock()
 				if err != nil {
 					crash = err
@@ -347,7 +354,8 @@ func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedIt
 		p = &q
 	}
 	// One fight, starting from a set that is good already, if there is one.
-	fight := func(p *profile, base *pb.RaidSimRequest, from *set) (*outcome, error) {
+	fight := func(key string, p *profile, base *pb.RaidSimRequest, from *set) (*outcome, error) {
+		x.watch(key, "running")
 		o := &optimizer{sim: sim, db: a.db, char: c, p: p, pool: append([]ownedItem(nil), pool...), owned: len(pool), hp: map[string]float64{},
 			scores: map[[2]int]float64{}, opts: map[int][]int{}, fast: fast, log: log, base: base, from: from}
 		if err := o.fillDatabase(); err != nil {
@@ -355,12 +363,13 @@ func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedIt
 		}
 		out, err := o.run()
 		if err == nil {
+			x.watch(key, "done")
 			out.ownTalents, out.talents, out.estimated = x.own, x.talents, p.Goal == goalEstimate
 		}
 		return out, err
 	}
 	if p.Goal == goalEstimate { // knows no fights
-		return fight(p, nil, nil)
+		return fight("", p, nil, nil)
 	}
 	raid, err := a.request(c, x)
 	if err != nil {
@@ -369,18 +378,18 @@ func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedIt
 	preset := proto.Clone(raid).(*pb.RaidSimRequest)
 	// The first fight wanted is the result itself, the others hang on it.
 	var res *outcome
-	if c.wantsFight("raid") {
+	fights := c.fightsFor(p)
+	if slices.Contains(fights, "raid") {
 		if c.raidBuffs != nil {
 			applyBuffs(raid, c.raidBuffs, false)
 		}
-		if res, err = fight(p, raid, nil); err != nil {
+		if res, err = fight("raid", p, raid, nil); err != nil {
 			return nil, err
 		}
 		res.fight = "raid"
 	}
 	for _, s := range dungeon {
-		// Unless asked for: one fight is enough for a tank who only wants to survive.
-		if !c.wantsFight(s.Key) || (len(c.fights) == 0 && p.Goal == goalSurvival) {
+		if !slices.Contains(fights, s.Key) {
 			continue
 		}
 		log("  %s", s.Key)
@@ -388,7 +397,7 @@ func (a *engine) runProfile(sim *simClient, c *character, x plan, pool []ownedIt
 		if res != nil {
 			from = &res.best
 		}
-		out, err := fight(s.profile(p), s.apply(preset, c.class, c.groupBuffs), from)
+		out, err := fight(s.Key, s.profile(p), s.apply(preset, c.class, c.groupBuffs), from)
 		if err != nil {
 			return nil, err
 		}

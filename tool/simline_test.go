@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"google.golang.org/protobuf/proto"
 	"os"
@@ -136,11 +137,11 @@ func TestSourceFetchesAndSays(t *testing.T) {
 	}))
 	defer site.Close()
 	s := newSource(site.URL+"/", "k")
-	if s.work(&engine{}) || s.state() != "" {
+	if s.work(&engine{}, &activityLog{}) || s.state() != "" {
 		t.Error("no job is no problem:", s.state())
 	}
 	code = http.StatusUnauthorized
-	if s.work(&engine{}) || !strings.Contains(s.state(), "SIMLINE_SOURCE_KEY") {
+	if s.work(&engine{}, &activityLog{}) || !strings.Contains(s.state(), "SIMLINE_SOURCE_KEY") {
 		t.Error("wrong key:", s.state())
 	}
 	if newSource("", "k") != nil {
@@ -292,5 +293,43 @@ func TestReachable(t *testing.T) {
 	c := parseExport("SIMLINE1;key=A-B;class=MAGE;race=Orc;level=60;prof=;v=2;want=fire;fights=boss;items=1:0:0:b")
 	if a := parseExport(c.anonymous()); a.signature != c.signature || a.version != "2" {
 		t.Error("version gets lost:", c.anonymous())
+	}
+}
+
+func TestActivity(t *testing.T) {
+	l := &activityLog{}
+	c := parseExport("SIMLINE1;key=Secret-Realm;name=Secret;class=WARRIOR;level=60;want=fury,arms;fights=raid,pack;items=1:0:0:b,2:0:0:b")
+	a := l.begin(true, c)
+	a.plan([]plan{{p: &profile{Key: "fury", Name: "Fury"}}, {p: &profile{Key: "arms", Name: "Arms"}}}, c)
+	a.set(0, "raid", "running")
+	v := l.view().List[0]
+	if len(v.Parts) != 4 || v.Parts[0].State != "running" || v.Parts[1].Fight != "pack" || v.Parts[1].State != "waiting" || v.State != "running" || v.Items != 2 {
+		t.Errorf("%+v", v)
+	}
+	a.set(0, "raid", "done")
+	a.set(0, "pack", "running")
+	a.close(0)
+	a.close(1)
+	a.end(nil)
+	v = l.view().List[0]
+	if v.Parts[0].State != "done" || v.Parts[1].State != "error" || v.Parts[2].State != "error" || v.State != "done" || l.view().Count != 1 {
+		t.Errorf("%+v", v)
+	}
+	out, _ := json.Marshal(l.view())
+	if strings.Contains(string(out), "Secret") {
+		t.Error("a name got into the overview")
+	}
+	for range 50 {
+		l.begin(false, c).end(errors.New("x"))
+	}
+	if v := l.view(); len(v.List) != keepActivities || v.Count != 1 {
+		t.Error(len(v.List), v.Count)
+	}
+	var none *activity // Simline.exe
+	none.plan(nil, c)
+	none.set(0, "raid", "done")
+	none.close(0)
+	if e := parseExport("SIMLINE1;key=A-B;class=WARRIOR;level=60;items="); len(e.fightsFor(&profile{Goal: goalSurvival})) != 1 || len(e.fightsFor(&profile{})) != 3 {
+		t.Error("fights without ticks")
 	}
 }

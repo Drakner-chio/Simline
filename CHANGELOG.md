@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2
+
+- Server: its page shows what is being simmed right now, spec by spec and fight by fight, and the last 30 sims with their times. Kept in memory only, without names, items or results.
+- Nothing new in the addon.
+
 ## 0.8.1
 
 - Fixed: the reload buttons did nothing, because the game blocks a reload that comes from an addon. The game now does it itself. In combat the addon asks you to type `/reload`.

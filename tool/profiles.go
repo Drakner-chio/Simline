@@ -140,6 +140,7 @@ type plan struct {
 	p       *profile
 	talents string
 	own     bool
+	watch   func(fight, state string) // told about every fight
 }
 
 // The specs of a character, those it has talents for first. Its own talents go to the build closest to them, as the

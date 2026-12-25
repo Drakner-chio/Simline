@@ -117,6 +117,7 @@ type server struct {
 
 	dir, token string
 	src        *source
+	log        activityLog
 	cfg        *config
 }
 
@@ -208,6 +209,7 @@ func (s *server) handler() http.Handler {
 	}
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, map[string]bool{"ok": true}) })
 	mux.HandleFunc("GET /api/status", guard(func(w http.ResponseWriter, r *http.Request) { reply(w, 200, s.status()) }))
+	mux.HandleFunc("GET /api/activity", guard(func(w http.ResponseWriter, r *http.Request) { reply(w, 200, s.log.view()) }))
 	mux.HandleFunc("GET /api/examples", guard(func(w http.ResponseWriter, r *http.Request) {
 		data, _ := files.ReadFile("embed/examples.json")
 		w.Header().Set("Content-Type", "application/json")
@@ -394,7 +396,7 @@ func (s *server) work() {
 			wait := time.Hour
 			if s.src != nil {
 				s.setRunning(true)
-				worked := s.src.work(s.eng)
+				worked := s.src.work(s.eng, &s.log)
 				s.setRunning(false)
 				if worked {
 					continue
@@ -451,6 +453,7 @@ func (s *server) next() bool {
 		j.Log = append(j.Log[:len(j.Log):len(j.Log)], fmt.Sprintf(f, v...))
 		s.mu.Unlock()
 	}
+	j.opt.act = s.log.begin(false, j.char)
 	_, err := s.eng.runCharacter(j.char, j.opt, log, func(r *charResult) {
 		block := renderChar(r)
 		var views []profileView
@@ -461,6 +464,7 @@ func (s *server) next() bool {
 		j.Block, j.Profiles, j.Done, j.Total, j.Seconds = block, views, len(r.done), r.total, time.Since(start).Seconds()
 		s.mu.Unlock()
 	})
+	j.opt.act.end(err)
 	s.mu.Lock()
 	j.Seconds = time.Since(start).Seconds()
 	if err != nil {
