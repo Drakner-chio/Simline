@@ -84,7 +84,7 @@ ns.Request(); assert g.reloads == 0, 'asks first'
 assert any('Skillungen: 6, Kämpfe: 3' in str(f.text) for f in g.texts.values())
 ns.Request(True); assert g.reloads == 1; g.reloads = 0
 out = g.SimlineDB.export['Testo Sterone-Forever']
-assert ';want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;rb=;db=fort,food,oil;items=' in out, out[:300]
+assert ';v=2;want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;rb=;db=fort,food,oil;items=' in out, out[:300]
 assert ns.IsPending()
 print(out[:260])
 assert 'tal.3=03--05' in out, out
@@ -148,7 +148,7 @@ owned = n.OwnedKey(g.SimlineDB.export['Testo Sterone-Forever'])
 wid, went, wsuf = g.worn[1].split(':')
 n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", want = "prot_balanced|pack||fort,food,oil", owned = "%s", unknown = { 7, 8 }, profiles = {'
   '{ key = "prot_balanced", name = "Schutz", fight = "boss", own = true, est = false, dps = 0, threat = 900, taken = 100, health = 8000, set = { { slot = 1, id = %s, e = %s, s = %s } }, alts = {}, '
-  'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } }, '
+  'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, setups = { { id = 189, name = "Battlegear of Valor", n = 4, gain = 3.1, items = { { id = 7, slot = 1, src = "Händler: Bob" }, { id = 8, slot = 3, src = "" } } } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } }, '
   'scenes = { pack = { own = true, est = false, dps = 0, threat = 1234, taken = 50, health = 8000, set = { { slot = 1, id = 77, e = 0, s = 0 } }, alts = {}, upgrades = {}, lists = {} } } } } } } }' % (owned, wid, went, wsuf))
 ev2('PLAYER_ENTERING_WORLD')
 assert not n.IsStale() and not n.IsPending()
@@ -159,6 +159,9 @@ assert p.set[1].id == int(wid) and p.upgrades[1].src == 'Vendor: Bob' and p.list
 st = n.Status(p.set); st = st[0] if isinstance(st, tuple) else st
 assert st[1] == 'worn'
 assert any('Not known to WoWSims: Item 7, Item 8' in str(f.text) for f in n_texts()), 'unknown items'
+row = next(f for f in g.frames.values() if type(f.set).__name__ == '_LuaTable' and f.set.id == 189)
+assert 'Set: Battlegear of Valor, 2 to go' in str(row.text.text), row.text.text
+row.scripts['OnEnter'](row)
 text = str(list(g.said.values()))
 assert 'New results: 1 of 1' in text, text
 g.SimlineDB.scene = 'pack'; n.Refresh()

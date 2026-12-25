@@ -55,6 +55,7 @@ type character struct {
 	active                 string
 	items                  []ownedItem
 	bankSeen               bool
+	version                string   // of the addon's job: a newer one is another job, so new abilities are not hidden by an old result
 	raidBuffs, groupBuffs  []string // ticked for the raid and for dungeons; nil: the usual ones
 	specs, fights          []string // what the player ticked; empty: everything
 	owned                  string   // what is owned, wherever it is, as the addon writes it too
@@ -99,6 +100,8 @@ func parseExport(s string) *character {
 			c.active = v
 		case k == "level":
 			c.level, _ = strconv.Atoi(v)
+		case k == "v":
+			c.version = v
 		case k == "want" && v != "":
 			c.specs = strings.Split(v, ",")
 		case k == "fights" && v != "":
@@ -164,8 +167,8 @@ func (c *character) anonymous() string {
 	if c.bankSeen {
 		bank = 1
 	}
-	return fmt.Sprintf("SIMLINE1;key=x;class=%s;race=%s;level=%d;prof=%s;%s;want=%s;fights=%s;rb=%s;db=%s;bank=%d;items=%s", c.class, c.race, c.level,
-		strings.Join(c.professions, ","), strings.Join(talents, ";"), strings.Join(c.specs, ","), strings.Join(c.fights, ","),
+	return fmt.Sprintf("SIMLINE1;key=x;class=%s;race=%s;level=%d;prof=%s;%s;v=%s;want=%s;fights=%s;rb=%s;db=%s;bank=%d;items=%s", c.class, c.race, c.level,
+		strings.Join(c.professions, ","), strings.Join(talents, ";"), c.version, strings.Join(c.specs, ","), strings.Join(c.fights, ","),
 		strings.Join(c.raidBuffs, ","), strings.Join(c.groupBuffs, ","), bank, strings.Join(items, ","))
 }
 
@@ -200,7 +203,7 @@ type itemSource struct {
 		ZoneId  int
 	}
 	Rep *struct{ RepFactionId int }
-	Pvp *struct{}
+	Pvp *struct{ Faction int }
 }
 
 type itemInfo struct {

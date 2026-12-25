@@ -111,6 +111,14 @@ func luaOutcome(b *strings.Builder, o *outcome) {
 		}
 		fmt.Fprintf(b, "            { id = %d, slot = %d, gain = %.2f, src = %s, list = %s },\n", u.id, wowSlot[u.slot], u.gain, luaString(u.source), luaString(strings.Join(u.lists, ", ")))
 	}
+	b.WriteString("          },\n          setups = {\n")
+	for _, u := range o.setUpgrades {
+		fmt.Fprintf(b, "            { id = %d, name = %s, n = %d, gain = %.2f, items = {", u.id, luaString(u.name), u.pieces, u.gain)
+		for _, i := range u.items {
+			fmt.Fprintf(b, " { id = %d, slot = %d, src = %s },", i.id, wowSlot[i.slot], luaString(i.source))
+		}
+		b.WriteString(" } },\n")
+	}
 	b.WriteString("          },\n          lists = {")
 	for _, l := range o.p.Lists {
 		n := o.missing[l.Name]

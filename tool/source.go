@@ -176,12 +176,20 @@ func (a *engine) outcomeJSON(o *outcome) map[string]any {
 			ups = append(ups, m{"id": u.id, "slot": wowSlot[u.slot], "gain": round2(u.gain), "src": u.source, "list": strings.Join(u.lists, ", "), "name": a.db.items[u.id].Name})
 		}
 	}
+	setups := []m{}
+	for _, u := range o.setUpgrades {
+		items := []m{}
+		for _, i := range u.items {
+			items = append(items, m{"id": i.id, "slot": wowSlot[i.slot], "src": i.source, "name": a.db.items[i.id].Name})
+		}
+		setups = append(setups, m{"id": u.id, "name": u.name, "n": u.pieces, "gain": round2(u.gain), "items": items})
+	}
 	for _, l := range o.p.Lists {
 		n := o.missing[l.Name]
 		lists = append(lists, m{"name": l.Name, "have": n[0], "of": n[1]})
 	}
 	more := m{"own": o.ownTalents, "est": o.estimated, "dps": round2(o.abs.dps), "threat": round2(o.abs.threat), "taken": round2(o.abs.taken), "health": round2(o.abs.health),
-		"set": set, "alts": alts, "upgrades": ups, "lists": lists}
+		"set": set, "alts": alts, "upgrades": ups, "setups": setups, "lists": lists}
 	for k, v := range more {
 		p[k] = v
 	}

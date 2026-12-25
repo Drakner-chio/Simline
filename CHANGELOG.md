@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- New: "Worth getting" shows armor sets you are up to three pieces away from, when the pieces together with their bonus beat what you have. Hover the line to see which pieces are missing and where they come from.
+- Click "Sim now" once to get them; results from before stay as they are.
+- Update the server before the addon.
+
 ## 0.7.0
 
 - New: "Buffs & group" in the window. Tick the classes and buffs you play with, once for dungeons and once for raids, or take them from the group you are in. Food, weapon oils, flasks, elixirs and potions can be ticked, too. Remembered per character.

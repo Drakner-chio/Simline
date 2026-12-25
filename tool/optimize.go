@@ -633,21 +633,22 @@ type close_ struct {
 }
 
 type outcome struct {
-	p          *profile
-	ownTalents bool
-	talents    string
-	best       set
-	pool       []ownedItem
-	abs        absolute
-	worn       *verdict // the worn set against the best one
-	estimated  bool
-	seconds    float64
-	alts       []close_
-	upgrades   []upgrade
-	fight      string              // which fight this is: raid, boss, pack
-	scenes     map[string]*outcome // the same spec in a dungeon
-	missing    map[string][2]int   // list name: owned, total
-	err        string
+	p           *profile
+	ownTalents  bool
+	talents     string
+	best        set
+	pool        []ownedItem
+	abs         absolute
+	worn        *verdict // the worn set against the best one
+	estimated   bool
+	seconds     float64
+	alts        []close_
+	upgrades    []upgrade
+	fight       string // which fight this is: raid, boss, pack
+	setUpgrades []setUpgrade
+	scenes      map[string]*outcome // the same spec in a dungeon
+	missing     map[string][2]int   // list name: owned, total
+	err         string
 }
 
 func (o *optimizer) run() (*outcome, error) {
@@ -720,6 +721,9 @@ func (o *optimizer) run() (*outcome, error) {
 		res.worn = &vs[0]
 	}
 	if err := o.findUpgrades(cur, res); err != nil {
+		return nil, err
+	}
+	if err := o.findSetUpgrades(cur, res); err != nil {
 		return nil, err
 	}
 	res.pool = o.pool

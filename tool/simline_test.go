@@ -280,3 +280,17 @@ func TestBuffTicks(t *testing.T) {
 		t.Error("buffs get lost on the way:", c.ticked(), c.anonymous())
 	}
 }
+
+func TestReachable(t *testing.T) {
+	pvp := func(f int) *itemInfo { return &itemInfo{Sources: []itemSource{{Pvp: &struct{ Faction int }{f}}}} }
+	if !pvp(2).reachable("Orc") || pvp(2).reachable("Human") || !pvp(1).reachable("Gnome") || pvp(1).reachable("Troll") || !pvp(0).reachable("Human") {
+		t.Error("the other side's rank gear")
+	}
+	if (&itemInfo{}).reachable("Orc") {
+		t.Error("comes from nowhere")
+	}
+	c := parseExport("SIMLINE1;key=A-B;class=MAGE;race=Orc;level=60;prof=;v=2;want=fire;fights=boss;items=1:0:0:b")
+	if a := parseExport(c.anonymous()); a.signature != c.signature || a.version != "2" {
+		t.Error("version gets lost:", c.anonymous())
+	}
+}

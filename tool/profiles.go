@@ -52,6 +52,7 @@ type profile struct {
 	Weights                                 weights
 	Lists                                   []list
 	MainTypes, OffTypes                     []int
+	noRaid                                  bool // for somebody who runs dungeons
 }
 
 func (p *profile) hand(h string) bool {

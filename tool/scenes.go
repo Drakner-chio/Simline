@@ -28,7 +28,7 @@ var dungeon = []*scene{
 // raids count, where a spec has such lists.
 func (s *scene) profile(p *profile) *profile {
 	q := *p
-	q.Lists = nil
+	q.Lists, q.noRaid = nil, true
 	for _, l := range p.Lists {
 		if strings.HasPrefix(l.Name, "Pre") {
 			q.Lists = append(q.Lists, l)

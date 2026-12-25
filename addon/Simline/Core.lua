@@ -177,8 +177,9 @@ function ns.Request(confirmed)
     if not text then return end
     local want, fight = table.concat(specs, ","), table.concat(fights, ",")
     local rb, db = ns.BuffList("raid"), ns.BuffList("group")
+    -- v goes up when the sim can do something new, or it would answer with what it found before.
     -- n makes every click a new text, so a sim that failed is tried again.
-    SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;want=%s;fights=%s;rb=%s;db=%s;items="):format(time(), want, fight, rb, db) end, 1)
+    SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;v=2;want=%s;fights=%s;rb=%s;db=%s;items="):format(time(), want, fight, rb, db) end, 1)
     char.asked, char.reminders = { owned = ns.OwnedKey(text), want = table.concat({ want, fight, rb, db }, "|"), count = #specs * #fights }, 0
     ReloadUI()
 end
@@ -214,6 +215,7 @@ local function Normal(char)
             p.set = set
         end
         for _, u in ipairs(p.upgrades or {}) do u.src = ns.Source(u.src) end
+        for _, s in ipairs(p.setups or {}) do for _, i in ipairs(s.items) do i.src = ns.Source(i.src) end end
         for _, l in ipairs(p.lists or {}) do l.name = L[l.name] end
     end
     for _, p in ipairs(char.profiles or {}) do
@@ -240,7 +242,7 @@ local function RemindLater()
     local char = ns.Char()
     if not ns.HasApp() or not ns.IsPending() or (char.reminders or 0) >= 3 then return end
     local _, items = char.asked.owned:gsub(",", "")
-    C_Timer.After(30 + (items + 40) * char.asked.count / 8, function()
+    C_Timer.After(30 + (items + 40) * char.asked.count / 7, function()
         char.reminders = (char.reminders or 0) + 1
         ns.Offer(L["Deine Simulation sollte fertig sein."])
     end)

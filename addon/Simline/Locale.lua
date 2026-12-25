@@ -56,6 +56,8 @@ if not german then
         ["Fläschchen"] = "Flask",
         ["Elixiere & Rollen"] = "Elixirs & scrolls",
         ["Tränke & Bomben"] = "Potions & bombs",
+        ["Set: %s, noch %d"] = "Set: %s, %d to go",
+        ["Mit %d Teilen: %s. Dir fehlen:"] = "With %d pieces: %s. You lack:",
         ["Simulieren"] = "Sim now",
         ["Diese Kämpfe simulieren:"] = "Fights to sim:",
         ["Wird simuliert. Danach einmal neu laden."] = "Being simmed. Reload once after that.",

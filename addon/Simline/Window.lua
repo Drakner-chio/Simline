@@ -54,6 +54,14 @@ local function Button(parent, text, w, h, click)
 end
 
 -- One line with an item: its tooltip on hover, its link on shift-click
+local function Signed(v, unit) return ("%s%.1f%s"):format(v >= 0 and "+" or "−", math.abs(v), unit or " %") end
+
+-- The game's own name of an armor set, else the English one
+function ns.SetName(s)
+    local get = C_Item.GetItemSetInfo or GetItemSetInfo
+    return get and get(s.id) or s.name
+end
+
 local function Row(parent, width)
     local r = CreateFrame("Button", nil, parent)
     r:SetSize(width, 21)
@@ -69,6 +77,17 @@ local function Row(parent, width)
     r:SetScript("OnEnter", function(self)
         if not self.link then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if self.set then
+            local s = self.set
+            GameTooltip:AddLine(ns.SetName(s), 1, 0.82, 0)
+            GameTooltip:AddLine((L["Mit %d Teilen: %s. Dir fehlen:"]):format(s.n, Signed(s.gain)), 0.93, 0.94, 0.96, true)
+            for _, i in ipairs(s.items) do
+                GameTooltip:AddLine("• " .. (C_Item.GetItemInfo(i.id) or ("Item " .. i.id)), 0.31, 0.765, 0.969)
+                GameTooltip:AddLine("   " .. (i.src ~= "" and i.src or L["Herkunft unbekannt"]), 0.58, 0.61, 0.67, true)
+            end
+            GameTooltip:Show()
+            return
+        end
         GameTooltip:SetHyperlink(self.link)
         if self.note then GameTooltip:AddLine(self.note, 0.31, 0.765, 0.969, true) end
         GameTooltip:Show()
@@ -81,6 +100,7 @@ local function Row(parent, width)
         end
     end)
     function r:SetItem(id, enchant, suffix)
+        self.set = nil
         self.link = ("item:%d:%d:0:0:0:0:%d"):format(id, enchant or 0, suffix or 0)
         self.icon:SetTexture(C_Item.GetItemIconByID(id) or 134400)
         local name, _, quality = C_Item.GetItemInfo(id)
@@ -98,8 +118,6 @@ local function Check(parent, key)
     b.key = key
     return b
 end
-
-local function Signed(v, unit) return ("%s%.1f%s"):format(v >= 0 and "+" or "−", math.abs(v), unit or " %") end
 
 local function Build()
     win = CreateFrame("Frame", "SimlineWindow", UIParent)
@@ -337,12 +355,24 @@ function ns.Refresh()
     win.equip:Show()
     win.save:SetShown(allWorn)
 
-    win.upTitle:SetText(#(p.upgrades or {}) > 0 and L["Lohnt sich zu holen"] or "")
+    win.upTitle:SetText(#(p.upgrades or {}) + #(p.setups or {}) > 0 and L["Lohnt sich zu holen"] or "")
     local lists = {}
     for _, l in ipairs(p.lists or {}) do lists[#lists + 1] = ("%s %d/%d"):format(l.name, l.have, l.of) end
     win.upLists:SetText(table.concat(lists, " · "))
+    -- Whole sets first, three at most
+    local n = 0
+    for i, s in ipairs(p.setups or {}) do
+        if i > 3 then break end
+        n = n + 1
+        local row = win.ups[n]
+        row:SetItem(s.items[1].id)
+        row.set = s
+        row.text:SetText("|cffffd100" .. (L["Set: %s, noch %d"]):format(ns.SetName(s), #s.items) .. "|r")
+        row.right:SetText("|cff5cd97a" .. Signed(s.gain) .. "|r")
+        row:Show()
+    end
     for i, u in ipairs(p.upgrades or {}) do
-        local row = win.ups[i]
+        local row = win.ups[n + i]
         if not row then break end
         row.text:SetText(row:SetItem(u.id))
         row.right:SetText("|cff5cd97a" .. Signed(u.gain) .. "|r")
