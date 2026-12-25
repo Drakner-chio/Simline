@@ -3,6 +3,7 @@
 ## 0.8.1
 
 - Fixed: the reload buttons did nothing, because the game blocks a reload that comes from an addon. The game now does it itself. In combat the addon asks you to type `/reload`.
+- The hint that a sim should be done comes later for tanks, whose sims take longer.
 
 ## 0.8.0
 

@@ -176,11 +176,14 @@ function ns.Request(confirmed)
     local text = ns.Snapshot()
     if not text then return end
     local want, fight = table.concat(specs, ","), table.concat(fights, ",")
+    -- Tanks take about three times as long: threat and survival are simmed one after the other.
+    local units = 0
+    for _, k in ipairs(specs) do units = units + ((k:find("_balanced$") or k:find("_survival$") or k:find("_threat$")) and 3 or 1) end
     local rb, db = ns.BuffList("raid"), ns.BuffList("group")
     -- v goes up when the sim can do something new, or it would answer with what it found before.
     -- n makes every click a new text, so a sim that failed is tried again.
     SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;v=2;want=%s;fights=%s;rb=%s;db=%s;items="):format(time(), want, fight, rb, db) end, 1)
-    char.asked, char.reminders = { owned = ns.OwnedKey(text), want = table.concat({ want, fight, rb, db }, "|"), count = #specs * #fights }, 0
+    char.asked, char.reminders = { owned = ns.OwnedKey(text), want = table.concat({ want, fight, rb, db }, "|"), count = units * #fights }, 0
 end
 
 -- Whether the last click has no result yet
@@ -241,7 +244,7 @@ local function RemindLater()
     local char = ns.Char()
     if not ns.HasApp() or not ns.IsPending() or (char.reminders or 0) >= 3 then return end
     local _, items = char.asked.owned:gsub(",", "")
-    C_Timer.After(30 + (items + 40) * char.asked.count / 7, function()
+    C_Timer.After(30 + (items + 40) * char.asked.count / 6, function()
         char.reminders = (char.reminders or 0) + 1
         ns.Offer(L["Deine Simulation sollte fertig sein."])
     end)
