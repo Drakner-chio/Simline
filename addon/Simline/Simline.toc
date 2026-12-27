@@ -8,7 +8,7 @@
 ## AddonCompartmentFuncOnEnter: Simline_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: Simline_OnCompartmentLeave
 ## Author: Drakner-chio
-## Version: 0.8.2
+## Version: 0.9.0
 ## SavedVariables: SimlineDB
 
 Results.lua

@@ -61,6 +61,7 @@ if not german then
         ["Hier darf das Addon nicht selbst neu laden. Tipp bitte /reload ein."] = "The addon may not reload by itself here. Please type /reload.",
         ["Simulieren"] = "Sim now",
         ["Diese Kämpfe simulieren:"] = "Fights to sim:",
+        ["Wird simuliert, fertig gegen %s Uhr. Danach einmal neu laden."] = "Being simmed, done at about %s. Reload once after that.",
         ["Wird simuliert. Danach einmal neu laden."] = "Being simmed. Reload once after that.",
         ["Wird simuliert, wenn Simline.exe läuft. Wenn es fertig piept, neu laden."] = "Simmed while Simline.exe runs. When it beeps, reload.",
         ["Deine Ausrüstung hat sich seit der Sim geändert."] = "Your gear has changed since the sim.",

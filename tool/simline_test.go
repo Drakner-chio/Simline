@@ -333,3 +333,12 @@ func TestActivity(t *testing.T) {
 		t.Error("fights without ticks")
 	}
 }
+
+// Icons are only for the site: with or without them it is the same job.
+func TestIconsAreNoNewJob(t *testing.T) {
+	a := parseExport("SIMLINE1;key=x;class=WARRIOR;level=60;items=1:0:0:b")
+	b := parseExport("SIMLINE1;key=x;class=WARRIOR;level=60;ic=1:134400:4;items=1:0:0:b")
+	if a.signature != b.signature || len(b.items) != 1 {
+		t.Fatal(a.signature, b.signature)
+	}
+}

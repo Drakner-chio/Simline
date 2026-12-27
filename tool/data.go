@@ -82,7 +82,7 @@ func parseExport(s string) *character {
 		if !ok {
 			continue
 		}
-		if k != "t" && k != "active" && k != "items" && k != "bank" && k != "key" && k != "name" && k != "n" {
+		if k != "t" && k != "active" && k != "items" && k != "bank" && k != "key" && k != "name" && k != "n" && k != "ic" {
 			if !strings.HasSuffix(part, "=") {
 				sig = append(sig, part)
 			}

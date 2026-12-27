@@ -163,6 +163,29 @@ function ns.Snapshot()
     return now
 end
 
+-- Icon and quality of the items owned and of those the last results speak of, for the history on the site: "id:icon:quality,…"
+local function Icons(export)
+    local seen, out = {}, {}
+    local function Add(id)
+        id = tonumber(id)
+        if not id or seen[id] or #out >= 400 then return end
+        seen[id] = true
+        local icon, quality = C_Item.GetItemIconByID(id), C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
+        if type(icon) == "number" and icon > 0 then out[#out + 1] = id .. ":" .. icon .. ":" .. (quality or "") end
+    end
+    for id in ns.OwnedKey(export):gmatch("(%d+):%d+:%-?%d+") do Add(id) end
+    local function Look(p)
+        for _, u in ipairs(p.upgrades or {}) do Add(u.id) end
+        for _, s in ipairs(p.setups or {}) do for _, i in ipairs(s.items or {}) do Add(i.id) end end
+    end
+    local r = ns.Results()
+    for _, p in ipairs(r and r.profiles or {}) do
+        Look(p)
+        for _, d in pairs(p.scenes or {}) do Look(d) end
+    end
+    return table.concat(out, ",")
+end
+
 -- Writes the job down for the program on the PC, which sees it as soon as the interface was reloaded.
 -- Asks first; the button that says yes reloads right after this ran.
 function ns.Request(confirmed)
@@ -182,8 +205,8 @@ function ns.Request(confirmed)
     local rb, db = ns.BuffList("raid"), ns.BuffList("group")
     -- v goes up when the sim can do something new, or it would answer with what it found before.
     -- n makes every click a new text, so a sim that failed is tried again.
-    SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;v=2;want=%s;fights=%s;rb=%s;db=%s;items="):format(time(), want, fight, rb, db) end, 1)
-    char.asked, char.reminders = { owned = ns.OwnedKey(text), want = table.concat({ want, fight, rb, db }, "|"), count = units * #fights }, 0
+    SimlineDB.export[key] = text:gsub(";items=", function() return (";n=%d;v=2;want=%s;fights=%s;rb=%s;db=%s;ic=%s;items="):format(time(), want, fight, rb, db, Icons(text)) end, 1)
+    char.asked, char.reminders = { owned = ns.OwnedKey(text), want = table.concat({ want, fight, rb, db }, "|"), count = units * #fights, at = time() }, 0
 end
 
 -- Whether the last click has no result yet
@@ -240,12 +263,45 @@ end
 function ns.HasApp() return type(results) == "table" and results.app == true end
 
 -- When the results should be there: more gear, specs and fights take longer.
+local PACE = 0.35 -- seconds per item, spec and fight, until a sim told how long it really took
+local function Work(owned, count)
+    local _, items = owned:gsub(",", "")
+    return (items + 40) * count
+end
+
+-- When the sim of the last click is probably done. Rather a little late: too early means one reload for nothing.
+function ns.DoneAt()
+    local asked = ns.Char().asked
+    asked.at = asked.at or time()
+    return asked.at + 60 + Work(asked.owned, asked.count) * (SimlineDB.pace or PACE) * 1.15
+end
+
+function ns.WaitText()
+    if not ns.HasApp() then return L["Wird simuliert, wenn Simline.exe läuft. Wenn es fertig piept, neu laden."] end
+    local at = ns.DoneAt()
+    if at < time() then return L["Wird simuliert. Danach einmal neu laden."] end
+    return L["Wird simuliert, fertig gegen %s Uhr. Danach einmal neu laden."]:format(date("%H:%M", at))
+end
+
+-- Learns from a finished sim how fast the computer is.
+local function Learn()
+    local asked, r = ns.Char().asked, ns.Results()
+    if not asked or asked.learned or ns.IsPending() or not r.took then return end
+    asked.learned = true
+    if r.took > 0 then SimlineDB.pace = math.min(2, math.max(0.02, r.took / Work(asked.owned, asked.count))) end
+end
+
+-- One hint on the screen per click. Whoever reloads later and is still too early reads it in the chat.
 local function RemindLater()
     local char = ns.Char()
-    if not ns.HasApp() or not ns.IsPending() or (char.reminders or 0) >= 3 then return end
-    local _, items = char.asked.owned:gsub(",", "")
-    C_Timer.After(30 + (items + 40) * char.asked.count / 6, function()
-        char.reminders = (char.reminders or 0) + 1
+    if not ns.HasApp() or not ns.IsPending() then return end
+    if (char.reminders or 0) > 0 then
+        ns.Print(ns.WaitText())
+        return
+    end
+    C_Timer.After(math.max(20, ns.DoneAt() - time()), function()
+        if (char.reminders or 0) > 0 then return end
+        char.reminders = 1
         ns.Offer(L["Deine Simulation sollte fertig sein."])
     end)
 end
@@ -285,6 +341,7 @@ f:SetScript("OnEvent", function(_, event, arg)
         Later()
         if not started then
             started = true
+            Learn()
             RemindLater()
         end
     elseif event == "BANKFRAME_CLOSED" then

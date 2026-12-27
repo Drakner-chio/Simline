@@ -9,7 +9,7 @@ local function Tip(owner)
     GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
     GameTooltip:AddLine("Simline", 0.31, 0.765, 0.969)
     if ns.IsPending() then
-        GameTooltip:AddLine(L["Wird simuliert. Danach einmal neu laden."], 0.95, 0.72, 0.3)
+        GameTooltip:AddLine(ns.WaitText(), 0.95, 0.72, 0.3)
     elseif ns.IsStale() then
         GameTooltip:AddLine(L["Deine Ausrüstung hat sich seit der Sim geändert."], 0.95, 0.72, 0.3)
     end

@@ -151,7 +151,7 @@ func (a *engine) resultJSON(r *charResult) map[string]any {
 	if unknown == nil {
 		unknown = []int32{}
 	}
-	return m{"sim": a.version, "t": r.at.Unix(), "total": r.total, "bank": r.char.bankSeen, "owned": r.char.owned, "want": r.char.ticked(), "unknown": unknown, "profiles": profiles}
+	return m{"sim": a.version, "t": r.at.Unix(), "took": int(time.Since(r.at).Seconds()), "total": r.total, "bank": r.char.bankSeen, "owned": r.char.owned, "want": r.char.ticked(), "unknown": unknown, "profiles": profiles}
 }
 
 func (a *engine) outcomeJSON(o *outcome) map[string]any {
@@ -190,7 +190,7 @@ func (a *engine) outcomeJSON(o *outcome) map[string]any {
 		n := o.missing[l.Name]
 		lists = append(lists, m{"name": l.Name, "have": n[0], "of": n[1]})
 	}
-	more := m{"own": o.ownTalents, "est": o.estimated, "dps": round2(o.abs.dps), "threat": round2(o.abs.threat), "taken": round2(o.abs.taken), "health": round2(o.abs.health),
+	more := m{"own": o.ownTalents, "talents": o.talents, "est": o.estimated, "dps": round2(o.abs.dps), "threat": round2(o.abs.threat), "taken": round2(o.abs.taken), "health": round2(o.abs.health),
 		"set": set, "alts": alts, "upgrades": ups, "setups": setups, "lists": lists}
 	for k, v := range more {
 		p[k] = v

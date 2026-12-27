@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- For a history of sims on a site: the result tells the talents a spec was simmed with, and a click on "Sim now" also hands on the icons and qualities of the items. Icons are no reason for a new sim.
+- Fixed: "Your sim should be done" came too early, so the first reload was for nothing and the hint came again. It now appears once per click, the window says when the sim will be done, and the addon learns from every sim how fast the computer is.
+
 ## 0.8.2
 
 - Server: its page shows what is being simmed right now, spec by spec and fight by fight, and the last 30 sims with their times. Kept in memory only, without names, items or results.

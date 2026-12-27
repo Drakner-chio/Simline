@@ -321,7 +321,7 @@ function ns.Refresh()
 
     local notes, waiting = {}, ns.IsPending()
     if waiting then
-        notes[#notes + 1] = ns.HasApp() and L["Wird simuliert. Danach einmal neu laden."] or L["Wird simuliert, wenn Simline.exe läuft. Wenn es fertig piept, neu laden."]
+        notes[#notes + 1] = ns.WaitText()
     elseif ns.IsStale() then
         notes[#notes + 1] = L["Deine Ausrüstung hat sich seit der Sim geändert."]
     end

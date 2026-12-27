@@ -49,7 +49,7 @@ worn, bags, bankbag, cursor = {}, {}, {}, nil
 local function lk(k) if not k then return end local i, e, s = k:match("(%d+):(%d+):(%d+)"); return ("|cnIQ4:|Hitem:%s:%s:::::%s:60|h[Item]|h|r"):format(i, e == "0" and "" or e, s == "0" and "" or s) end
 function GetInventoryItemLink(_, s) return lk(worn[s]) end
 C_Item = { GetItemInfo = function(l) return "Item " .. tostring(l), "link", 4 end, GetItemInfoInstant = function() return 1, "", "", "INVTYPE_HEAD" end,
-  GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = function() end }
+  GetItemIconByID = function() return 1 end, GetItemQualityByID = function() return 4 end, RequestLoadItemDataByID = function() end }
 local function cont(b) return b == 0 and bags or b == 6 and bankbag or {} end
 C_Container = { GetContainerNumSlots = function(b) return (b == 0 or b == 6) and 80 or 0 end, GetContainerItemLink = function(b, s) return lk(cont(b)[s]) end,
   GetContainerItemInfo = function() return { isLocked = false } end,
@@ -88,7 +88,10 @@ ns.Request(); assert g.reloads == 0, 'asks first'
 assert any('Skillungen: 6, Kämpfe: 3' in str(f.text) for f in g.texts.values())
 ns.Request(True)
 out = g.SimlineDB.export['Testo Sterone-Forever']
-assert ';v=2;want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;rb=;db=fort,food,oil;items=' in out, out[:300]
+assert ';v=2;want=prot_balanced,prot_survival,prot_threat,fury,fury2h,arms;fights=raid,boss,pack;rb=;db=fort,food,oil;ic=' in out, out[:300]
+icons = re.search(r';ic=([^;]*);items=', out).group(1).split(',')
+assert {i.split(':')[0] for i in exp} <= {i.split(':')[0] for i in icons}, 'an owned item without icon'
+assert all(re.fullmatch(r'\d+:1:4', i) for i in icons) and len(icons) == len({i for i in icons})
 assert ns.IsPending()
 print(out[:260])
 assert 'tal.3=03--05' in out, out
@@ -148,9 +151,10 @@ cover.scripts['OnLeave'](cover); assert not cover.shown
 btn.scripts['OnEnter'](btn); assert cover.shown; btn.scripts['OnHide'](btn); assert not cover.shown, 'goes with the button below'
 btn.scripts['OnEnter'](btn); cover.scripts['OnEvent'](cover); assert not cover.shown, 'gone before combat'
 btn.scripts['OnClick'](btn); assert 'type /reload' in str(list(g.said.values()))
-assert ';want=prot_balanced;fights=pack;rb=;db=fort,food,oil;items=' in g.SimlineDB.export['Testo Sterone-Forever']
+assert ';want=prot_balanced;fights=pack;rb=;db=fort,food,oil;ic=' in g.SimlineDB.export['Testo Sterone-Forever']
 ev2('PLAYER_ENTERING_WORLD'); flush()
 assert list(offers.values()) == ['Your sim should be done.'], list(offers.values())
+assert g.SimlineDB.chars['Testo Sterone-Forever'].asked.at and 'done at about' in n.WaitText()
 ev2('PLAYER_ENTERING_WORLD'); flush()
 n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} }''')
 n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
@@ -158,16 +162,18 @@ ev2('PLAYER_ENTERING_WORLD'); flush()
 n, ev2 = fresh('enUS', '''SimlineResults = { format = 1, app = true, chars = {} }''')
 n.Offer = lambda t: lua.eval('function(o, t) o[#o+1] = t end')(offers, t)
 ev2('PLAYER_ENTERING_WORLD'); flush()
-assert len(offers) == 3
-ev2('PLAYER_ENTERING_WORLD'); flush(); assert len(offers) == 3, 'one hint per reload'
+assert len(offers) == 1, 'one hint per click'
+assert 'Being simmed' in str(list(g.said.values())), 'later in the chat'
 owned = n.OwnedKey(g.SimlineDB.export['Testo Sterone-Forever'])
 wid, went, wsuf = g.worn[1].split(':')
-n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", want = "prot_balanced|pack||fort,food,oil", owned = "%s", unknown = { 7, 8 }, profiles = {'
+n, ev2 = fresh('enUS', 'SimlineResults = { format = 1, app = true, chars = { ["Testo Sterone-Forever"] = { t = 5, total = 1, bank = true, sim = "v1", took = 600, want = "prot_balanced|pack||fort,food,oil", owned = "%s", unknown = { 7, 8 }, profiles = {'
   '{ key = "prot_balanced", name = "Schutz", fight = "boss", own = true, est = false, dps = 0, threat = 900, taken = 100, health = 8000, set = { { slot = 1, id = %s, e = %s, s = %s } }, alts = {}, '
   'upgrades = { { id = 5, slot = 1, gain = 2.5, src = "Händler: Bob", list = "BiS" } }, setups = { { id = 189, name = "Battlegear of Valor", n = 4, gain = 3.1, items = { { id = 7, slot = 1, src = "Händler: Bob" }, { id = 8, slot = 3, src = "" } } } }, lists = { { name = "BiS Ausgewogen", have = 1, of = 2 } }, '
   'scenes = { pack = { own = true, est = false, dps = 0, threat = 1234, taken = 50, health = 8000, set = { { slot = 1, id = 77, e = 0, s = 0 } }, alts = {}, upgrades = {}, lists = {} } } } } } } }' % (owned, wid, went, wsuf))
 ev2('PLAYER_ENTERING_WORLD')
 assert not n.IsStale() and not n.IsPending()
+w = g.SimlineDB.chars['Testo Sterone-Forever'].asked
+assert abs(g.SimlineDB.pace - min(2, 600 / ((owned.count(',') + 40) * w.count))) < 1e-6, g.SimlineDB.pace
 g.SimlineDB.pick = None; g.SlashCmdList.SIMLINE('')
 r = n.Results(); r = r[0] if isinstance(r, tuple) else r
 p = r.profiles[1]
